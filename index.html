@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>MiAppGym · Ecosistema Personal</title>
+  <link rel="stylesheet" href="estilos.css" />
+  <link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#2563eb" />
+</head>
+<body>
+  <!-- CABECERA SUPERIOR -->
+  <header class="topbar">
+    <div class="brand" onclick="navegar('inicio')">
+      <div class="brand-badge">MG</div>
+      <div>
+        <h1>MiAppGym</h1>
+        <span class="subtitle">Cuerpo · Mente · Diario</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn-pill" onclick="abrirModalPill()" title="Anotar píldora de descanso">⚡ + Píldora</button>
+      <button class="btn-gemini" onclick="copiarContextoGemini()" title="Copiar estado para Gemini">✨</button>
+      <button class="btn-theme" id="btn-theme" onclick="toggleTema()" title="Cambiar modo claro/oscuro">🌙</button>
+    </div>
+  </header>
+
+  <main id="app-container">
+
+    <!-- ==========================================
+         PESTALLA 1: INICIO (LANZADOR VISUAL)
+         ========================================== -->
+    <section id="view-inicio" class="view active">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <span class="hero-tag">RESUMEN GLOBAL</span>
+            <h2>Tu Centro Personal</h2>
+          </div>
+          <button class="btn-glass" onclick="navegar('informe')">Ver Informe →</button>
+        </div>
+        <div class="hero-stats" id="hero-stats"></div>
+      </div>
+
+      <!-- ACCESOS RÁPIDOS -->
+      <div class="quick-strip">
+        <button class="quick-chip" onclick="abrirRutinaDetalle()">🏋️ Rutina Activa</button>
+        <button class="quick-chip" onclick="abrirModalPill()">⚡ 20 Sentadillas</button>
+        <button class="quick-chip" onclick="navegar('respiracion')">🫁 Respirar</button>
+        <button class="quick-chip" onclick="navegar('diario')">🌙 Diario Hoy</button>
+      </div>
+
+      <!-- CARRUSEL 1: CUERPO Y RENDIMIENTO -->
+      <div class="section-header">
+        <h3>Cuerpo y Rendimiento</h3>
+        <span class="swipe-hint">Desliza →</span>
+      </div>
+      <div class="carousel-row">
+        <div class="visual-card grad-blue" onclick="abrirRutinaDetalle()">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><rect x="8" y="28" width="48" height="8" rx="4" fill="#fff"/><rect x="12" y="16" width="8" height="32" rx="3" fill="#bfdbfe"/><rect x="44" y="16" width="8" height="32" rx="3" fill="#bfdbfe"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Fuerza</span>
+            <h4>Hipertrofia</h4>
+            <p>Rutinas, por lado y tiempo</p>
+            <div class="card-arrow">Abrir rutinas →</div>
+          </div>
+        </div>
+
+        <div class="visual-card grad-slate" onclick="abrirDisciplina('BJJ', 'combate')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><path d="M16 24h32l-4 18H20l-4-18z" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M14 34h36" stroke="#93c5fd" stroke-width="4"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Tatami</span>
+            <h4>BJJ</h4>
+            <p>Asaltos, técnica y clips</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+
+        <div class="visual-card grad-crimson" onclick="abrirDisciplina('Boxeo', 'combate')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><rect x="18" y="16" width="28" height="30" rx="12" stroke="#fff" stroke-width="4"/><path d="M24 46v6h16v-6" stroke="#fecaca" stroke-width="4"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Rounds</span>
+            <h4>Boxeo</h4>
+            <p>Asaltos 3x1 y combinaciones</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+
+        <div class="visual-card grad-amber" onclick="abrirDisciplina('Cardio y HIIT', 'cardio')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><path d="M36 10L16 36h14l-2 18 20-26H34l2-18z" fill="#fff"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Metabólico</span>
+            <h4>Cardio / HIIT</h4>
+            <p>Intervalos y resistencia</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARRUSEL 2: MOVILIDAD, FASCIA, TAICHÍ Y YOGA FACIAL -->
+      <div class="section-header">
+        <h3>Salud, Fascia y Estilismo Facial</h3>
+        <span class="swipe-hint">Desliza →</span>
+      </div>
+      <div class="carousel-row">
+        <div class="visual-card grad-teal" onclick="abrirDisciplina('Yoga y Estilismo Facial', 'facial')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="32" rx="16" ry="22" stroke="#fff" stroke-width="4"/><path d="M24 28c2-2 5-2 7 0M34 28c2-2 5-2 7 0M26 40c4 3 8 3 12 0" stroke="#ccfbf1" stroke-width="3" stroke-linecap="round"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Guiado</span>
+            <h4>Yoga Facial</h4>
+            <p>Mentón, mandíbula y simetría</p>
+            <div class="card-arrow">Ver rutinas →</div>
+          </div>
+        </div>
+
+        <div class="visual-card grad-emerald" onclick="abrirDisciplina('Movilidad y Estiramientos', 'movilidad')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><path d="M16 44c8-16 24-16 32 0" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="20" r="6" fill="#d1fae5"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Articular</span>
+            <h4>Movilidad y Estir.</h4>
+            <p>Por lado y tiempo guiado</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+
+        <div class="visual-card grad-indigo" onclick="abrirDisciplina('Liberación Miofascial', 'fascia')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><rect x="14" y="22" width="36" height="20" rx="10" stroke="#fff" stroke-width="4"/><line x1="24" y1="22" x2="24" y2="42" stroke="#e0e7ff" stroke-width="3"/><line x1="40" y1="22" x2="40" y2="42" stroke="#e0e7ff" stroke-width="3"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Descarga</span>
+            <h4>Liberación Fascial</h4>
+            <p>Vídeos por clips y lados</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+
+        <div class="visual-card grad-cyan" onclick="abrirDisciplina('Taichí', 'video')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="20" stroke="#fff" stroke-width="4"/><path d="M32 12a10 10 0 010 20 10 10 0 000 20" stroke="#cffafe" stroke-width="4"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Fluidez</span>
+            <h4>Taichí</h4>
+            <p>Secuencias y clips de vídeo</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+
+        <div class="visual-card grad-blue-deep" onclick="abrirDisciplina('Hipopresivos', 'hipopresivos')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><path d="M20 46c4-14 20-14 24 0" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M24 22l8 8 8-8" stroke="#93c5fd" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Faja Core</span>
+            <h4>Hipopresivos</h4>
+            <p>Posturas + apnea espiratoria</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARRUSEL 3: MENTE Y SISTEMA NERVIOSO -->
+      <div class="section-header">
+        <h3>Mente, Apnea y Sistema Nervioso</h3>
+        <span class="swipe-hint">Desliza →</span>
+      </div>
+      <div class="carousel-row">
+        <div class="visual-card grad-sky" onclick="navegar('respiracion'); cambiarModoMente('respirar')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><path d="M10 44L22 20h20l12 24" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Breathe</span>
+            <h4>Respiración</h4>
+            <p>Cuadrada, 4-7-8 y Wim Hof</p>
+            <div class="card-arrow">Abrir →</div>
+          </div>
+        </div>
+
+        <div class="visual-card grad-navy" onclick="navegar('respiracion'); cambiarModoMente('apnea')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="18" stroke="#fff" stroke-width="4" stroke-dasharray="80 20"/><text x="32" y="37" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">CO₂</text></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Tablas</span>
+            <h4>Apnea CO₂ / O₂</h4>
+            <p>Marca personal y gráfico</p>
+            <div class="card-arrow">Abrir →</div>
+          </div>
+        </div>
+
+        <div class="visual-card grad-purple" onclick="abrirDisciplina('Estimulación Nervio Vago', 'vago')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><path d="M32 12v40M20 24c6 4 18 4 24 0M18 38c8 4 20 4 28 0" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Calma</span>
+            <h4>Nervio Vago</h4>
+            <p>Tono vagal y regulación</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+
+        <div class="visual-card grad-rose" onclick="abrirDisciplina('Meditación y Mindfulness', 'meditacion')">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="16" stroke="#fff" stroke-width="4"/><circle cx="32" cy="32" r="5" fill="#ffe4e6"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">Enfoque</span>
+            <h4>Meditación</h4>
+            <p>Mindfulness y campanas</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTALLA 2A: DETALLE DE RUTINA (ESTILO GEMINI A)
+         ========================================== -->
+    <section id="view-rutina-detalle" class="view">
+      <div class="routine-blue-header">
+        <div class="flex-between">
+          <button class="btn-back-white" onclick="navegar('inicio')">← Inicio</button>
+          <select id="selector-rutinas" class="select-glass" onchange="seleccionarRutina(this.value)"></select>
+        </div>
+        <h2 id="rut-titulo">Gemini A</h2>
+        <p id="rut-resumen">0 veces terminado | 0 kg levantado en total</p>
+      </div>
+
+      <div id="rut-lista-ejercicios" class="list-stack"></div>
+
+      <div class="sticky-bottom-actions">
+        <button class="btn-primary-full" onclick="iniciarEntrenoVivo()">COMIENZO</button>
+        <div class="btn-row-2">
+          <button class="btn-outline-full" onclick="abrirEditorRutina(false)">✎ EDITAR RUTINA</button>
+          <button class="btn-outline-full" onclick="abrirEditorRutina(true)">+ NUEVA RUTINA</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTALLA 2B: ENTRENAMIENTO EN VIVO
+         ========================================== -->
+    <section id="view-entreno-vivo" class="view">
+      <div class="live-topbar">
+        <button class="btn-ghost-sm" onclick="cancelarEntrenoVivo()">← Salir</button>
+        <div class="live-clock-box">
+          <small id="live-rut-nombre">Gemini A</small>
+          <strong id="live-stopwatch">00:00</strong>
+        </div>
+        <button class="btn-timer-pill" onclick="iniciarTimerDescanso(60)">⏱ 60s</button>
+      </div>
+
+      <!-- Barra de temporizador de descanso o isométrico -->
+      <div id="rest-timer-bar" class="rest-bar" style="display:none;">
+        <span id="rest-bar-label">⏳ Temporizador: <strong>00:60</strong></span>
+        <div class="rest-controls">
+          <button onclick="ajustarTimerDescanso(15)">+15s</button>
+          <button onclick="detenerTimerDescanso()">✕</button>
+        </div>
+      </div>
+
+      <div id="live-ejercicios-container" class="list-stack"></div>
+
+      <!-- Barra inferior fija de registro rápido -->
+      <div class="live-footer-bar">
+        <button class="btn-todos" onclick="marcarTodosVivos()">☑️<small>TODOS</small></button>
+        <button class="btn-primary-full" onclick="registrarSiguienteSerie()">REGISTRAR LA SIGUIENTE SERIE</button>
+        <button class="btn-finish" onclick="finalizarEntrenoVivo()">✔ FIN</button>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTALLA 2C: DISCIPLINAS, YOGA FACIAL Y VÍDEOS
+         ========================================== -->
+    <section id="view-disciplina" class="view">
+      <div class="routine-blue-header">
+        <button class="btn-back-white" onclick="navegar('inicio')">← Inicio</button>
+        <h2 id="disc-titulo">Disciplina</h2>
+        <p id="disc-subtitulo">Entrena, valora tus sesiones y consulta tus vídeos educativos</p>
+        <div class="segmented-control">
+          <button class="seg-btn active" id="tab-entreno" onclick="cambiarSubtabDisc('entreno')">🏃 Entrenar</button>
+          <button class="seg-btn" id="tab-aprender" onclick="cambiarSubtabDisc('aprender')">🎬 Aprender / Vídeos</button>
+        </div>
+      </div>
+
+      <!-- PANEL ENTRENAR (Adaptable a Yoga Facial, Combate o General) -->
+      <div id="disc-panel-entreno">
+        <!-- Bloque especial Yoga Facial -->
+        <div id="bloque-facial" style="display:none;">
+          <div class="section-header"><h3>Cursos y Rutinas Faciales</h3></div>
+          <div id="facial-cards" class="carousel-row mb-1"></div>
+          <div id="facial-runner" class="card" style="display:none;">
+            <div class="flex-between">
+              <h3 id="fac-run-titulo">Día 1</h3>
+              <button class="btn-ghost-sm" onclick="document.getElementById('facial-runner').style.display='none'">Cerrar</button>
+            </div>
+            <p class="muted" id="fac-run-desc"></p>
+            <div class="facial-active-box">
+              <div id="fac-ej-actual" class="fac-ej-name">Giro de lengua</div>
+              <div id="fac-timer" class="timer-big-dark">01:00</div>
+              <div class="btn-row-2">
+                <button class="btn-primary-full" id="btn-fac-play" onclick="toggleTimerFacial()">▶ Comenzar</button>
+                <button class="btn-outline-full" onclick="repetirEjercicioFacial()">↺ Repetir ejercicio</button>
+              </div>
+            </div>
+            <div id="fac-lista-ej" class="list-stack mt-1"></div>
+            <div class="mt-1">
+              <label>Valora esta rutina facial y deja una nota</label>
+              <div class="form-grid">
+                <select id="fac-stars">
+                  <option value="5">⭐⭐⭐⭐⭐ Excelente</option>
+                  <option value="4">⭐⭐⭐⭐ Muy bien</option>
+                  <option value="3">⭐⭐⭐ Normal</option>
+                  <option value="2">⭐⭐ Tensión / Incómodo</option>
+                </select>
+                <div class="voice-row" style="margin:0;">
+                  <input type="text" id="fac-nota" placeholder="Ej. Más tensión en lado derecho..." />
+                  <button class="btn-mic" onclick="dictarPorVoz('fac-nota')">🎤</button>
+                </div>
+              </div>
+              <button class="btn-primary-full mt-1" onclick="guardarSesionFacial()">Guardar Rutina Facial Completada</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bloque especial Temporizador de Asaltos / Intervalos (BJJ, Boxeo, Cardio, Meditación) -->
+        <div id="bloque-timer-rapido" class="card" style="display:none;">
+          <h3 id="quick-timer-title">⏱ Temporizador de Intervalos / Asaltos</h3>
+          <div class="form-grid-3">
+            <label>Trabajo (seg)<input type="number" id="qt-work" value="180" /></label>
+            <label>Descanso (seg)<input type="number" id="qt-rest" value="60" /></label>
+            <label>Rondas<input type="number" id="qt-rounds" value="5" /></label>
+          </div>
+          <div class="interval-display">
+            <span id="qt-phase">Listo</span>
+            <strong id="qt-clock">03:00</strong>
+            <small id="qt-round-info">Ronda 1 / 5</small>
+          </div>
+          <div class="btn-row-2">
+            <button class="btn-primary-full" id="btn-qt-toggle" onclick="toggleQuickTimer()">▶ Iniciar</button>
+            <button class="btn-outline-full" onclick="resetQuickTimer()">↺ Reiniciar</button>
+          </div>
+        </div>
+
+        <!-- Registro Universal de Sesión -->
+        <div class="card">
+          <h3>Registrar Sesión</h3>
+          <div class="form-grid">
+            <input type="text" id="ej-nombre" placeholder="Nombre del ejercicio, forma o clase" />
+            <select id="ej-modo">
+              <option value="bilateral">Bilateral</option>
+              <option value="unilateral">Por Lado (Izq / Der)</option>
+              <option value="tiempo">Por Tiempo (seg / min)</option>
+            </select>
+            <input type="number" id="ej-series" placeholder="Series / Rondas" value="3" />
+            <input type="number" id="ej-reps" placeholder="Reps o Segundos" value="60" />
+            <input type="number" id="ej-peso" placeholder="Peso Kg (0 si corporal)" value="0" />
+            <input type="number" id="ej-minutos" placeholder="Duración total (min)" value="15" />
+            <select id="ej-musculo">
+              <option value="General">Zona: General / Movilidad</option>
+              <option value="Empuje">Empuje (Pecho/Hombro/Tríceps)</option>
+              <option value="Tracción">Tracción (Espalda/Bíceps)</option>
+              <option value="Pierna Anterior">Pierna Anterior (Cuádriceps)</option>
+              <option value="Cadena Posterior">Cadena Posterior (Isquios/Glúteo)</option>
+              <option value="Core / Facial / Cuello">Core / Facial / Cuello</option>
+            </select>
+            <select id="ej-valoracion">
+              <option value="5">⭐⭐⭐⭐⭐ Excelente</option>
+              <option value="4">⭐⭐⭐⭐ Muy bien</option>
+              <option value="3">⭐⭐⭐ Normal</option>
+              <option value="2">⭐⭐ A mejorar</option>
+            </select>
+          </div>
+          <div class="voice-row">
+            <input type="text" id="ej-notas" placeholder="Notas técnicas, sensaciones..." />
+            <button class="btn-mic" onclick="dictarPorVoz('ej-notas')">🎤</button>
+          </div>
+          <button class="btn-primary-full" onclick="guardarSesionDisciplina()">GUARDAR EN HISTORIAL</button>
+
+          <h3 class="mt-2">Últimos Registros</h3>
+          <div id="disc-historial" class="list-stack"></div>
+        </div>
+      </div>
+
+      <!-- PANEL APRENDER / VÍDEOS CON REPRODUCTOR DE CLIPS -->
+      <div id="disc-panel-aprender" style="display:none;">
+        <!-- Reproductor integrado -->
+        <div id="clip-player-card" class="card" style="display:none;">
+          <div class="flex-between mb-1">
+            <strong id="clip-player-title">Reproduciendo clip...</strong>
+            <button class="btn-ghost-sm" onclick="cerrarReproductorClip()">Cerrar ✕</button>
+          </div>
+          <video id="video-player" controls playsinline style="width:100%; border-radius:12px; background:#000; max-height:320px;"></video>
+          <p class="muted mt-1" id="clip-player-meta"></p>
+        </div>
+
+        <div class="card">
+          <h3>Añadir Vídeo Educativo o Clip por Tiempo</h3>
+          <p class="muted">Un mismo vídeo largo sirve para varios ejercicios indicando solo Inicio y Fin (ej. <code>01:10</code> a <code>02:30</code>).</p>
+          <div class="form-grid">
+            <input type="text" id="vid-titulo" placeholder="Título de la lección o ejercicio" />
+            <input type="text" id="vid-materia" placeholder="Materia / Tema (ej. Postura base, Anatomía)" />
+            <input type="text" id="vid-ruta" placeholder="Archivo local (videos/taichi.mp4) o URL YouTube" />
+            <input type="text" id="vid-inicio" placeholder="Inicio clip (mm:ss) ej. 00:30" />
+            <input type="text" id="vid-fin" placeholder="Fin clip (mm:ss) ej. 01:45" />
+          </div>
+          <div class="voice-row">
+            <input type="text" id="vid-notas" placeholder="Puntos clave a recordar..." />
+            <button class="btn-mic" onclick="dictarPorVoz('vid-notas')">🎤</button>
+          </div>
+          <button class="btn-primary-full" onclick="guardarRecursoVideo()">+ GUARDAR VÍDEO / CLIP</button>
+
+          <h3 class="mt-2">Biblioteca Educativa de esta Disciplina</h3>
+          <div id="disc-videos-lista" class="list-stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTALLA 3: RESPIRACIÓN, WIM HOF Y APNEA
+         ========================================== -->
+    <section id="view-respiracion" class="view">
+      <div class="segmented-control dark-seg mb-1">
+        <button class="seg-btn active" id="m-tab-respirar" onclick="cambiarModoMente('respirar')">🌬️ Respiración</button>
+        <button class="seg-btn" id="m-tab-wimhof" onclick="cambiarModoMente('wimhof')">❄️ Wim Hof</button>
+        <button class="seg-btn" id="m-tab-apnea" onclick="cambiarModoMente('apnea')">🫁 Apnea CO₂/O₂</button>
+      </div>
+
+      <!-- SUBMODO 1: RESPIRACIÓN CON TARJETAS PASTEL -->
+      <div id="mente-respirar">
+        <div class="breathe-grid">
+          <div class="pastel-card pastel-green" onclick="configurarResp(4,0,4,0,'Respiración Equitativa (4-4)')">
+            <div class="pastel-symbol">=</div>
+            <strong>Equitativa</strong>
+            <small>4s In · 4s Out · Calma</small>
+          </div>
+          <div class="pastel-card pastel-blue" onclick="configurarResp(4,4,4,4,'Respiración Cuadrada (4-4-4-4)')">
+            <div class="pastel-symbol">□</div>
+            <strong>Cuadrilátero</strong>
+            <small>4-4-4-4 · Enfoque total</small>
+          </div>
+          <div class="pastel-card pastel-peach" onclick="configurarResp(4,7,8,0,'Respiración 4-7-8')">
+            <div class="pastel-symbol">◁</div>
+            <strong>Técnica 4-7-8</strong>
+            <small>Induce sueño profundo</small>
+          </div>
+          <div class="pastel-card pastel-rose" onclick="configurarResp(4,0,8,0,'Cadencia Vagal (4s In / 8s Out)')">
+            <div class="pastel-symbol">🌿</div>
+            <strong>Cadencia Lenta</strong>
+            <small>4s In · 8s Out · Vago</small>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="resp-config">
+            <label>Inspirar<input type="number" id="r-in" value="4" min="1" /></label>
+            <label>Mantener<input type="number" id="r-hold1" value="4" min="0" /></label>
+            <label>Espirar<input type="number" id="r-out" value="4" min="1" /></label>
+            <label>Vacío<input type="number" id="r-hold2" value="4" min="0" /></label>
+          </div>
+
+          <div class="canvas-wrapper">
+            <canvas id="breath-canvas" width="600" height="190"></canvas>
+            <div id="breath-phase-label" class="phase-badge">Pulsa Comenzar para seguir la línea</div>
+            <div id="breath-timer-big" class="timer-big">00:00</div>
+          </div>
+
+          <div class="btn-row-2 mt-1">
+            <button class="btn-primary-full" id="btn-breath-start" onclick="toggleRespiracion()">▶ COMENZAR</button>
+            <button class="btn-outline-full" onclick="guardarSesionMente('Respiración Guiada')">💾 GUARDAR</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBMODO 2: MÉTODO WIM HOF -->
+      <div id="mente-wimhof" style="display:none;">
+        <div class="card">
+          <h3>❄️ Rondas estilo Wim Hof</h3>
+          <p class="muted">30 respiraciones profundas → Retención en vacío → Recuperación 15s.</p>
+          <div class="canvas-wrapper">
+            <div id="wh-phase" class="phase-badge">Listo · Ronda 1</div>
+            <div id="wh-counter" class="timer-big">0 / 30</div>
+            <small id="wh-hint" style="opacity:0.8;">Toca el botón o sigue el ritmo</small>
+          </div>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-primary-full" id="btn-wh-action" onclick="accionWimHof()">▶ Empezar Respiraciones</button>
+            <button class="btn-outline-full" onclick="reiniciarWimHof()">↺ Reiniciar</button>
+          </div>
+          <div id="wh-rondas-log" class="list-stack mt-1"></div>
+        </div>
+      </div>
+
+      <!-- SUBMODO 3: TABLAS DE APNEA CO2 / O2 -->
+      <div id="mente-apnea" style="display:none;">
+        <div class="card">
+          <div class="flex-between">
+            <h3>🫁 Tablas de Apnea</h3>
+            <span class="badge-blue" id="apnea-pb-badge">PB: 0:30</span>
+          </div>
+          <div class="form-grid mt-1">
+            <label>Tu Marca Máxima (PB en seg)<input type="number" id="apnea-pb-input" value="30" onchange="actualizarPB()" /></label>
+            <label>Intensidad (% de tu PB): <strong id="apnea-pct-val">50%</strong>
+              <input type="range" id="apnea-pct" min="30" max="80" value="50" oninput="document.getElementById('apnea-pct-val').textContent=this.value+'%'" />
+            </label>
+          </div>
+          <div class="btn-row-2">
+            <button class="btn-primary-full" onclick="iniciarTablaApnea('CO2')">Iniciar Tabla CO₂</button>
+            <button class="btn-outline-full" onclick="iniciarTablaApnea('O2')">Iniciar Tabla O₂</button>
+          </div>
+
+          <div id="apnea-runner" class="canvas-wrapper mt-1" style="display:none;">
+            <div id="apnea-cycle-info" class="phase-badge">Ciclo 1 / 8 · Respiración</div>
+            <div id="apnea-clock" class="timer-big">01:30</div>
+            <div id="apnea-next" style="opacity:0.85; margin-bottom:0.8rem;">Siguiente: 0:15 Retención</div>
+            <div class="btn-row-2">
+              <button class="btn-glass" onclick="marcarGanasRespirar()">✋ Ganas de respirar</button>
+              <button class="btn-glass" onclick="detenerTablaApnea()">⏹ Detener</button>
+            </div>
+          </div>
+          <p class="muted mt-1">⚠️ Practica siempre sentado o tumbado en seco, nunca en el agua ni conduciendo.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTALLA 4: DIARIO, AGENDA Y BIBLIOTECA
+         ========================================== -->
+    <section id="view-diario" class="view">
+      <div class="segmented-control dark-seg mb-1">
+        <button class="seg-btn active" id="sub-diario" onclick="mostrarSubDiario('diario')">🌙 Última Hora</button>
+        <button class="seg-btn" id="sub-agenda" onclick="mostrarSubDiario('agenda')">📅 Agenda</button>
+        <button class="seg-btn" id="sub-bib" onclick="mostrarSubDiario('bib')">📚 Libros/Pod.</button>
+      </div>
+
+      <!-- DIARIO NOCTURNO -->
+      <div id="panel-diario" class="card">
+        <h3>Diario de Última Hora 🌙</h3>
+        <label>¿Cómo te has sentido hoy de salud y energía? (<strong id="salud-val">4</strong>/5)</label>
+        <input type="range" id="d-salud" min="1" max="5" value="4" oninput="document.getElementById('salud-val').textContent=this.value" />
+
+        <label>3 cosas buenas del día de hoy</label>
+        <div class="voice-row">
+          <textarea id="d-buenas" rows="3" placeholder="1. ...&#10;2. ...&#10;3. ..."></textarea>
+          <button class="btn-mic" onclick="dictarPorVoz('d-buenas')">🎤</button>
+        </div>
+
+        <label>1 cosa mala o a mejorar</label>
+        <div class="voice-row">
+          <textarea id="d-mejora" rows="2" placeholder="Qué ajustar mañana..."></textarea>
+          <button class="btn-mic" onclick="dictarPorVoz('d-mejora')">🎤</button>
+        </div>
+
+        <button class="btn-primary-full" onclick="guardarDiario()">GUARDAR ENTRADA DE HOY</button>
+        <div id="diario-lista" class="list-stack mt-2"></div>
+      </div>
+
+      <!-- AGENDA Y RECORDATORIOS -->
+      <div id="panel-agenda" class="card" style="display:none;">
+        <h3>Agenda y Recordatorios 📅</h3>
+        <div class="form-grid">
+          <input type="text" id="ag-texto" placeholder="Ej. Comprimir vídeos, Revisar rutina, Estirar..." />
+          <input type="date" id="ag-fecha" />
+          <input type="time" id="ag-hora" />
+        </div>
+        <button class="btn-primary-full" onclick="guardarRecordatorio()">+ AÑADIR RECORDATORIO</button>
+        <div id="agenda-lista" class="list-stack mt-2"></div>
+      </div>
+
+      <!-- BIBLIOTECA (LIBROS Y PODCASTS) -->
+      <div id="panel-bib" class="card" style="display:none;">
+        <h3>Libros y Podcasts 📚</h3>
+        <div class="form-grid">
+          <select id="bib-tipo">
+            <option value="Libro">📖 Libro</option>
+            <option value="Podcast">🎧 Podcast</option>
+          </select>
+          <input type="text" id="bib-titulo" placeholder="Título del libro o episodio" />
+          <input type="text" id="bib-autor" placeholder="Autor o programa" />
+          <select id="bib-estado">
+            <option value="En curso">En curso / Pendiente</option>
+            <option value="Completado">Leído / Escuchado</option>
+          </select>
+          <input type="text" id="bib-marcador" placeholder="Marcador (ej. Pág. 142 / Min. 28)" />
+        </div>
+        <div class="voice-row">
+          <textarea id="bib-resumen" rows="3" placeholder="Resumen o ideas principales..."></textarea>
+          <button class="btn-mic" onclick="dictarPorVoz('bib-resumen')">🎤</button>
+        </div>
+        <button class="btn-primary-full" onclick="guardarBiblioteca()">GUARDAR EN BIBLIOTECA</button>
+        <div id="bib-lista" class="list-stack mt-2"></div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTALLA 5: INFORME VISUAL, MAPA MUSCULAR Y BACKUP
+         ========================================== -->
+    <section id="view-informe" class="view">
+      <h2>Informe Global 📊</h2>
+
+      <!-- KPIs + Barras Semanales -->
+      <div class="card">
+        <div class="kpi-row" id="inf-kpis"></div>
+        <h4 class="mt-1">Entrenamientos últimos 7 días</h4>
+        <div class="week-strip" id="inf-week-strip"></div>
+        <div class="bar-chart" id="inf-bar-chart"></div>
+      </div>
+
+      <!-- Mapa Muscular Interactivo + Equilibrio -->
+      <div class="card">
+        <h3>Frecuencia Muscular y Equilibrio</h3>
+        <div class="muscle-map-wrap">
+          <svg id="muscle-svg" viewBox="0 0 240 160" width="100%" height="160">
+            <!-- Silueta Frontal -->
+            <g transform="translate(25,10)">
+              <circle cx="35" cy="14" r="10" fill="#cbd5e1"/>
+              <rect id="mz-empuje" x="20" y="28" width="30" height="24" rx="6" fill="#cbd5e1"/>
+              <rect id="mz-core" x="23" y="54" width="24" height="22" rx="5" fill="#cbd5e1"/>
+              <rect id="mz-pierna-ant" x="21" y="79" width="12" height="45" rx="5" fill="#cbd5e1"/>
+              <rect id="mz-pierna-ant2" x="37" y="79" width="12" height="45" rx="5" fill="#cbd5e1"/>
+              <text x="35" y="142" text-anchor="middle" font-size="10" fill="#64748b">Frontal</text>
+            </g>
+            <!-- Silueta Espalda -->
+            <g transform="translate(145,10)">
+              <circle cx="35" cy="14" r="10" fill="#cbd5e1"/>
+              <rect id="mz-traccion" x="19" y="28" width="32" height="36" rx="6" fill="#cbd5e1"/>
+              <rect id="mz-posterior" x="21" y="68" width="28" height="56" rx="6" fill="#cbd5e1"/>
+              <text x="35" y="142" text-anchor="middle" font-size="10" fill="#64748b">Espalda</text>
+            </g>
+          </svg>
+        </div>
+        <div id="equilibrio-box" class="alert-box mt-1"></div>
+      </div>
+
+      <!-- Evolución de Peso -->
+      <div class="card">
+        <div class="flex-between">
+          <div>
+            <h3>Mi Peso</h3>
+            <strong id="peso-actual-val" style="font-size:1.5rem; color:var(--primary);">-- kg</strong>
+          </div>
+          <button class="btn-pill" onclick="abrirModalPeso()">+ REGISTRO</button>
+        </div>
+        <div id="peso-chart-wrap" class="mt-1"></div>
+      </div>
+
+      <!-- Exportar Word / PDF -->
+      <div class="card">
+        <h3>📄 Exportar Resumen (Word / PDF)</h3>
+        <div class="form-grid">
+          <label>Desde<input type="date" id="rep-desde" /></label>
+          <label>Hasta<input type="date" id="rep-hasta" /></label>
+        </div>
+        <div class="btn-row-2">
+          <button class="btn-primary-full" onclick="exportarWord()">DESCARGAR WORD (.DOC)</button>
+          <button class="btn-outline-full" onclick="window.print()">GUARDAR PDF</button>
+        </div>
+      </div>
+
+      <!-- Sincronización JSON -->
+      <div class="card">
+        <h3>☁️ Copia de Seguridad en la Nube (JSON)</h3>
+        <div class="btn-row-2">
+          <button class="btn-primary-full" onclick="exportarJSON()">EXPORTAR JSON</button>
+          <label class="btn-outline-full file-label">
+            IMPORTAR JSON
+            <input type="file" accept=".json" onchange="importarJSON(event)" hidden />
+          </label>
+        </div>
+      </div>
+
+      <!-- Historial Completo -->
+      <div class="card">
+        <h3>Historial Reciente</h3>
+        <div id="inf-historial" class="list-stack"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BARRA INFERIOR FIJA DE 5 PESTAÑAS -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" id="nav-inicio" onclick="navegar('inicio')"><span>🏠</span><small>Inicio</small></button>
+    <button class="nav-item" id="nav-rutina-detalle" onclick="abrirRutinaDetalle()"><span>🏋️</span><small>Rutinas</small></button>
+    <button class="nav-item" id="nav-respiracion" onclick="navegar('respiracion')"><span>🫁</span><small>Mente</small></button>
+    <button class="nav-item" id="nav-diario" onclick="navegar('diario')"><span>🌙</span><small>Diario</small></button>
+    <button class="nav-item" id="nav-informe" onclick="navegar('informe')"><span>📊</span><small>Informe</small></button>
+  </nav>
+
+  <!-- MODAL 1: PÍLDORA RÁPIDA DE EJERCICIO -->
+  <div id="modal-pill" class="modal" style="display:none;">
+    <div class="modal-content">
+      <h3>⚡ Píldora en Descanso</h3>
+      <div class="quick-strip mb-1">
+        <button class="quick-chip" onclick="rellenarPill('Sentadillas',20,2)">20 Sentadillas</button>
+        <button class="quick-chip" onclick="rellenarPill('Flexiones',15,2)">15 Flexiones</button>
+        <button class="quick-chip" onclick="rellenarPill('Movilidad cuello',1,3)">Movilidad</button>
+      </div>
+      <input type="text" id="pill-nombre" placeholder="Ejercicio (ej. 20 Sentadillas)" />
+      <div class="form-grid mt-1">
+        <input type="number" id="pill-reps" placeholder="Repeticiones" value="20" />
+        <input type="number" id="pill-min" placeholder="Minutos" value="2" />
+      </div>
+      <div class="btn-row-2 mt-1">
+        <button class="btn-primary-full" onclick="guardarPill()">GUARDAR</button>
+        <button class="btn-outline-full" onclick="cerrarModalPill()">CANCELAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: EDITOR DE RUTINAS -->
+  <div id="modal-rutina-editor" class="modal" style="display:none;">
+    <div class="modal-content modal-lg">
+      <h3 id="ed-rut-titulo-modal">Editar Rutina</h3>
+      <input type="text" id="ed-rut-nombre" placeholder="Nombre de la rutina (ej. Gemini A)" />
+      <div id="ed-rut-ejercicios" class="list-stack mt-1" style="max-height:45vh; overflow-y:auto;"></div>
+      <button class="btn-outline-full mt-1" onclick="agregarFilaEditor()">+ Añadir Ejercicio</button>
+      <div class="btn-row-2 mt-1">
+        <button class="btn-primary-full" onclick="guardarRutinaEditada()">GUARDAR RUTINA</button>
+        <button class="btn-outline-full" onclick="cerrarModalEditor()">CANCELAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: REGISTRAR PESO -->
+  <div id="modal-peso" class="modal" style="display:none;">
+    <div class="modal-content">
+      <h3>⚖️ Registrar Peso Corporal</h3>
+      <input type="number" step="0.1" id="input-peso-kg" placeholder="Peso en kg (ej. 83.5)" />
+      <div class="btn-row-2 mt-1">
+        <button class="btn-primary-full" onclick="guardarPeso()">GUARDAR</button>
+        <button class="btn-outline-full" onclick="document.getElementById('modal-peso').style.display='none'">CANCELAR</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="datos.js"></script>
+  <script src="app.js"></script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>
