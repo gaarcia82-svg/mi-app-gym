@@ -1,4 +1,20 @@
-const DB_KEY = 'MiAppGym_Pro_v2';
+const DB_KEY = 'MiAppGym_Pro_v4';
+const FIREBASE_URL = "https://miappgym-392ec-default-rtdb.europe-west1.firebasedatabase.app";
+const CLAVE_SECRETA = "1882"; // Debe coincidir exactamente con las Reglas de tu Firebase
+
+const DEFAULT_EJERCICIOS = [
+  { id: 'ej-1', nombre: 'Sentadilla · Barra de pesas', disciplina: 'Hipertrofia', musculo: 'Pierna Anterior', modo: 'bilateral', notas: 'Espalda neutra, bajar controlado.' },
+  { id: 'ej-2', nombre: 'Press de banca · Barra de pesas', disciplina: 'Hipertrofia', musculo: 'Empuje', modo: 'bilateral', notas: 'Escápulas retraídas.' },
+  { id: 'ej-3', nombre: 'Remo sentado (Agarre ancho) · Cable', disciplina: 'Hipertrofia', musculo: 'Tracción', modo: 'bilateral', notas: 'Tirar hacia el esternón.' },
+  { id: 'ej-4', nombre: 'Zancada · Mancuerna (Por lado)', disciplina: 'Hipertrofia', musculo: 'Pierna Anterior', modo: 'unilateral', notas: 'Rodilla estable, torso erguido.' },
+  { id: 'ej-5', nombre: 'Tirón frontal · Cable', disciplina: 'Hipertrofia', musculo: 'Tracción', modo: 'bilateral', notas: 'Codos hacia abajo y atrás.' },
+  { id: 'ej-6', nombre: 'Peso muerto rumano · Mancuernas', disciplina: 'Hipertrofia', musculo: 'Cadena Posterior', modo: 'bilateral', notas: 'Bisagra de cadera, tensión en isquios.' },
+  { id: 'ej-7', nombre: 'Plancha Isométrica', disciplina: 'Hipertrofia', musculo: 'Core / Facial / Cuello', modo: 'tiempo', notas: 'Abdomen activo sin hundir lumbar.' },
+  { id: 'ej-8', nombre: '90/90 Cadera (Por lado)', disciplina: 'Movilidad y Estiramientos', musculo: 'General', modo: 'unilateral', notas: 'Rotación interna y externa suave.' },
+  { id: 'ej-9', nombre: 'Rodillo Miofascial Dorsal y Lumbar', disciplina: 'Liberación Miofascial', musculo: 'Tracción', modo: 'tiempo', notas: 'Pasadas lentas respirando profundo.' },
+  { id: 'ej-10', nombre: 'Giro de lengua y contorno mandibular', disciplina: 'Yoga y Estilismo Facial', musculo: 'Core / Facial / Cuello', modo: 'tiempo', notas: '10 giros a cada lado sin tensar cuello.' },
+  { id: 'ej-11', nombre: 'Asalto Técnico / Sparring', disciplina: 'BJJ', musculo: 'General', modo: 'tiempo', notas: 'Control de respiración y postura.' }
+];
 
 const DEFAULT_RUTINAS = [
   {
@@ -59,8 +75,10 @@ const DEFAULT_FACIAL = [
 ];
 
 const DEFAULT_STATE = {
+  _ultimaActualizacion: 0,
   tema: 'light',
   apneaPB: 30,
+  catalogoEjercicios: DEFAULT_EJERCICIOS,
   rutinas: DEFAULT_RUTINAS,
   sesiones: [],
   videos: [],
@@ -71,7 +89,11 @@ const DEFAULT_STATE = {
 };
 
 function hoyISO() {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 function cargarDB() {
@@ -82,15 +104,74 @@ function cargarDB() {
     return {
       ...DEFAULT_STATE,
       ...parsed,
-      rutinas: parsed.rutinas && parsed.rutinas.length ? parsed.rutinas : DEFAULT_RUTINAS
+      catalogoEjercicios: Array.isArray(parsed.catalogoEjercicios) && parsed.catalogoEjercicios.length ? parsed.catalogoEjercicios : DEFAULT_EJERCICIOS,
+      rutinas: Array.isArray(parsed.rutinas) && parsed.rutinas.length ? parsed.rutinas : DEFAULT_RUTINAS,
+      sesiones: Array.isArray(parsed.sesiones) ? parsed.sesiones : [],
+      agenda: Array.isArray(parsed.agenda) ? parsed.agenda : [],
+      diario: Array.isArray(parsed.diario) ? parsed.diario : [],
+      biblioteca: Array.isArray(parsed.biblioteca) ? parsed.biblioteca : [],
+      videos: Array.isArray(parsed.videos) ? parsed.videos : []
     };
   } catch (e) {
     return JSON.parse(JSON.stringify(DEFAULT_STATE));
   }
 }
 
-function guardarDB(db) {
+function guardarDBLocal(db) {
   localStorage.setItem(DB_KEY, JSON.stringify(db));
+}
+
+function setSyncBadge(estado, texto) {
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  el.textContent = texto;
+  el.className = `sync-pill sync-${estado}`;
+}
+
+async function guardarDB(db) {
+  db._ultimaActualizacion = Date.now();
+  guardarDBLocal(db);
+  setSyncBadge('saving', '🟡 Guardando...');
+  try {
+    const res = await fetch(`${FIREBASE_URL}/${CLAVE_SECRETA}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(db)
+    });
+    if (!res.ok) throw new Error('Permiso denegado en Firebase');
+    setSyncBadge('ok', '🟢 Nube OK');
+  } catch (err) {
+    setSyncBadge('err', '🔴 Error Nube');
+    console.error('Error guardando en Firebase:', err);
+  }
+}
+
+async function sincronizarDesdeNube(manual = false) {
+  setSyncBadge('saving', '🟡 Sincronizando...');
+  try {
+    const res = await fetch(`${FIREBASE_URL}/${CLAVE_SECRETA}.json?t=${Date.now()}`);
+    if (!res.ok) throw new Error('Error lectura Firebase');
+    const nube = await res.json();
+    const local = cargarDB();
+
+    if (nube && typeof nube === 'object') {
+      const tsNube = nube._ultimaActualizacion || 0;
+      const tsLocal = local._ultimaActualizacion || 0;
+      if (tsNube >= tsLocal) {
+        guardarDBLocal({ ...DEFAULT_STATE, ...nube });
+      } else if (tsLocal > 0) {
+        await guardarDB(local);
+      }
+    } else if (local._ultimaActualizacion > 0) {
+      await guardarDB(local);
+    }
+    setSyncBadge('ok', '🟢 Nube OK');
+    if (typeof refrescarVistaActual === 'function') refrescarVistaActual();
+    if (manual) alert('Sincronización completada con éxito.');
+  } catch (e) {
+    setSyncBadge('err', '🔴 Sin conexión / Reglas');
+    if (manual) alert('No se pudo conectar con Firebase. Revisa que las Reglas en Firebase tengan la clave "' + CLAVE_SECRETA + '" con .read y .write en true.');
+  }
 }
 
 function exportarJSON() {
@@ -106,11 +187,11 @@ function importarJSON(event) {
   const file = event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     try {
       const parsed = JSON.parse(e.target.result);
-      guardarDB({ ...DEFAULT_STATE, ...parsed });
-      alert('Copia de seguridad cargada con éxito.');
+      await guardarDB({ ...DEFAULT_STATE, ...parsed });
+      alert('Copia de seguridad cargada y subida a la nube.');
       location.reload();
     } catch {
       alert('El archivo seleccionado no es un JSON válido.');
@@ -150,40 +231,3 @@ function exportarWord() {
   a.download = `Informe_MiAppGym_${desde}_${hasta}.doc`;
   a.click();
 }
-// ==========================================
-// SINCRONIZACIÓN AUTOMÁTICA EN LA NUBE (FIREBASE)
-// ==========================================
-const FIREBASE_URL = "https://miappgym-392ec-default-rtdb.europe-west1.firebasedatabase.app"; // Ej: https://miappgym-xxxxx-default-rtdb.europe-west1.firebasedatabase.app
-const CLAVE_SECRETA = "1882";
-
-// Envía tus datos a la nube cada vez que guardas algo
-const guardarDBLocal = guardarDB;
-guardarDB = function(db) {
-  db._ultimaActualizacion = Date.now();
-  guardarDBLocal(db);
-  if (FIREBASE_URL.startsWith("http")) {
-    fetch(`${FIREBASE_URL}/${CLAVE_SECRETA}.json`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(db)
-    }).catch(() => {});
-  }
-};
-
-// Descarga la versión más reciente al abrir la app
-async function sincronizarDesdeNube() {
-  if (!FIREBASE_URL.startsWith("http")) return;
-  try {
-    const res = await fetch(`${FIREBASE_URL}/${CLAVE_SECRETA}.json`);
-    const nube = await res.json();
-    const local = cargarDB();
-    if (nube && (!local._ultimaActualizacion || nube._ultimaActualizacion > local._ultimaActualizacion)) {
-      guardarDBLocal({ ...DEFAULT_STATE, ...nube });
-      if (typeof renderInicio === "function") renderInicio();
-    } else if (local._ultimaActualizacion && (!nube || local._ultimaActualizacion > nube._ultimaActualizacion)) {
-      guardarDB(local);
-    }
-  } catch (e) {}
-}
-
-window.addEventListener("load", sincronizarDesdeNube);

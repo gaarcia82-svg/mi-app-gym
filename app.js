@@ -1,6 +1,7 @@
 // ==========================================
-// ESTADO GLOBAL EN MEMORIA
+// ESTADO GLOBAL
 // ==========================================
+let vistaActual = 'inicio';
 let rutinaActivaId = 'rut-gemini-a';
 let entrenoVivo = null;
 let liveClockInt = null;
@@ -26,7 +27,7 @@ let breathRunning = false;
 let breathRaf = null;
 let breathStartTs = 0;
 
-let whEstado = 'idle'; // idle | breathing | hold | recovery
+let whEstado = 'idle';
 let whCount = 0;
 let whRonda = 1;
 let whTimerInt = null;
@@ -36,11 +37,12 @@ let whRondas = [];
 let apneaInt = null;
 let apneaGanas = [];
 
+// Estado Agenda
+let fechaAgendaSel = hoyISO();
+let mesAgendaVista = new Date();
+
 let audioCtx = null;
 
-// ==========================================
-// AUDIO SUAVE Y VIBRACIÓN (Web Audio API)
-// ==========================================
 function beep(freq = 520, dur = 0.14) {
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -60,9 +62,7 @@ function beep(freq = 520, dur = 0.14) {
 
 function fmtMMSS(sec) {
   const s = Math.max(0, Math.floor(sec));
-  const m = String(Math.floor(s / 60)).padStart(2, '0');
-  const r = String(s % 60).padStart(2, '0');
-  return `${m}:${r}`;
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
 function parseTiempoASeg(str) {
@@ -75,7 +75,7 @@ function parseTiempoASeg(str) {
 }
 
 // ==========================================
-// TEMA CLARO / OSCURO Y NAVEGACIÓN
+// TEMA Y NAVEGACIÓN
 // ==========================================
 function aplicarTema() {
   const db = cargarDB();
@@ -90,7 +90,16 @@ function toggleTema() {
   aplicarTema();
 }
 
+function refrescarVistaActual() {
+  if (vistaActual === 'inicio') renderInicio();
+  if (vistaActual === 'rutina-detalle') abrirRutinaDetalle(rutinaActivaId);
+  if (vistaActual === 'catalogo-ejercicios') renderCatalogoEjercicios();
+  if (vistaActual === 'diario') { renderCalendarioAgenda(); renderAgenda(); renderResumenDiaCompleto(); renderDiario(); renderBiblioteca(); }
+  if (vistaActual === 'informe') renderInforme();
+}
+
 function navegar(vista) {
+  vistaActual = vista;
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const target = document.getElementById(`view-${vista}`);
   if (target) target.classList.add('active');
@@ -101,7 +110,7 @@ function navegar(vista) {
 
   if (vista === 'inicio') renderInicio();
   if (vista === 'respiracion') { dibujarGraficoLinea(0); actualizarVistaPB(); }
-  if (vista === 'diario') { renderDiario(); renderAgenda(); renderBiblioteca(); }
+  if (vista === 'diario') { renderCalendarioAgenda(); renderAgenda(); renderResumenDiaCompleto(); renderDiario(); renderBiblioteca(); }
   if (vista === 'informe') renderInforme();
   window.scrollTo(0, 0);
 }
@@ -115,6 +124,88 @@ function renderInicio() {
     <div><strong>${totalMin} min</strong><span>Tiempo</span></div>
     <div><strong>${totalVol > 1000 ? (totalVol / 1000).toFixed(1) + 'K' : Math.round(totalVol)} kg</strong><span>Volumen</span></div>
   `;
+}
+
+// ==========================================
+// CATÁLOGO / LISTA DE EJERCICIOS
+// ==========================================
+function abrirCatalogoEjercicios() {
+  navegar('catalogo-ejercicios');
+  renderCatalogoEjercicios();
+}
+
+function renderCatalogoEjercicios() {
+  const db = cargarDB();
+  const q = (document.getElementById('cat-buscar')?.value || '').toLowerCase();
+  const musc = document.getElementById('cat-filtro-musculo')?.value || '';
+
+  const filtrados = db.catalogoEjercicios.filter(e =>
+    (!q || e.nombre.toLowerCase().includes(q) || (e.disciplina || '').toLowerCase().includes(q)) &&
+    (!musc || e.musculo === musc)
+  );
+
+  document.getElementById('catalogo-lista').innerHTML = filtrados.length
+    ? filtrados.map(e => `
+      <div class="item-row">
+        <div>
+          <strong>${e.nombre}</strong>
+          <div class="muted">${e.disciplina} · ${e.musculo} · ${e.modo}</div>
+          ${e.notas ? `<small class="muted">${e.notas}</small>` : ''}
+        </div>
+        <div style="display:flex; gap:0.35rem;">
+          <button class="btn-ghost-sm" onclick="abrirModalEjercicio('${e.id}')">✎ Editar</button>
+          <button class="btn-ghost-sm" onclick="eliminarEjercicioCatalogo('${e.id}')">🗑</button>
+        </div>
+      </div>`).join('')
+    : '<p class="muted">No hay ejercicios con ese filtro. Pulsa "+ Nuevo Ejercicio" arriba para añadirlo.</p>';
+}
+
+function abrirModalEjercicio(id) {
+  const db = cargarDB();
+  const ej = id ? db.catalogoEjercicios.find(x => x.id === id) : null;
+  document.getElementById('cat-modal-title').textContent = ej ? 'Modificar Ejercicio' : 'Nuevo Ejercicio';
+  document.getElementById('cat-edit-id').value = ej ? ej.id : '';
+  document.getElementById('cat-ej-nombre').value = ej ? ej.nombre : '';
+  document.getElementById('cat-ej-disc').value = ej ? ej.disciplina : 'Hipertrofia';
+  document.getElementById('cat-ej-musculo').value = ej ? ej.musculo : 'Empuje';
+  document.getElementById('cat-ej-modo').value = ej ? ej.modo : 'bilateral';
+  document.getElementById('cat-ej-notas').value = ej ? (ej.notas || '') : '';
+  document.getElementById('modal-ejercicio-cat').style.display = 'flex';
+}
+
+function guardarEjercicioCatalogo() {
+  const nombre = document.getElementById('cat-ej-nombre').value.trim();
+  if (!nombre) return alert('Escribe un nombre para el ejercicio.');
+  const editId = document.getElementById('cat-edit-id').value;
+  const db = cargarDB();
+
+  const item = {
+    id: editId || 'ej-' + Date.now(),
+    nombre,
+    disciplina: document.getElementById('cat-ej-disc').value,
+    musculo: document.getElementById('cat-ej-musculo').value,
+    modo: document.getElementById('cat-ej-modo').value,
+    notas: document.getElementById('cat-ej-notas').value.trim()
+  };
+
+  if (editId) {
+    const idx = db.catalogoEjercicios.findIndex(x => x.id === editId);
+    if (idx >= 0) db.catalogoEjercicios[idx] = item;
+  } else {
+    db.catalogoEjercicios.unshift(item);
+  }
+
+  guardarDB(db);
+  document.getElementById('modal-ejercicio-cat').style.display = 'none';
+  renderCatalogoEjercicios();
+}
+
+function eliminarEjercicioCatalogo(id) {
+  if (!confirm('¿Eliminar este ejercicio de tu lista?')) return;
+  const db = cargarDB();
+  db.catalogoEjercicios = db.catalogoEjercicios.filter(x => x.id !== id);
+  guardarDB(db);
+  renderCatalogoEjercicios();
 }
 
 // ==========================================
@@ -147,9 +238,7 @@ function abrirRutinaDetalle(id) {
   navegar('rutina-detalle');
 }
 
-function seleccionarRutina(id) {
-  abrirRutinaDetalle(id);
-}
+function seleccionarRutina(id) { abrirRutinaDetalle(id); }
 
 function iniciarEntrenoVivo() {
   const db = cargarDB();
@@ -159,12 +248,7 @@ function iniciarEntrenoVivo() {
     nombre: rut.nombre,
     ejercicios: rut.ejercicios.map(e => ({
       ...e,
-      sets: Array.from({ length: e.series }, () => ({
-        done: false,
-        peso: e.peso,
-        reps: e.reps,
-        repsDer: e.reps
-      }))
+      sets: Array.from({ length: e.series }, () => ({ done: false, peso: e.peso, reps: e.reps }))
     }))
   };
   liveSeconds = 0;
@@ -218,17 +302,12 @@ function toggleSerie(ei, si) {
   if (entrenoVivo.ejercicios[ei].sets[si].done) beep(660, 0.1);
   renderEntrenoVivo();
 }
-
-function actualizarValorSerie(ei, si, campo, val) {
-  entrenoVivo.ejercicios[ei].sets[si][campo] = Number(val) || 0;
-}
-
+function actualizarValorSerie(ei, si, campo, val) { entrenoVivo.ejercicios[ei].sets[si][campo] = Number(val) || 0; }
 function anadirSerieViva(ei) {
   const ref = entrenoVivo.ejercicios[ei].sets[0] || { peso: 0, reps: 10 };
   entrenoVivo.ejercicios[ei].sets.push({ done: false, peso: ref.peso, reps: ref.reps });
   renderEntrenoVivo();
 }
-
 function registrarSiguienteSerie() {
   for (let ei = 0; ei < entrenoVivo.ejercicios.length; ei++) {
     for (let si = 0; si < entrenoVivo.ejercicios[ei].sets.length; si++) {
@@ -240,9 +319,8 @@ function registrarSiguienteSerie() {
       }
     }
   }
-  alert('¡Todas las series marcadas! Pulsa FIN para guardar tu entrenamiento.');
+  alert('¡Todas las series marcadas! Pulsa FIN para guardar.');
 }
-
 function marcarTodosVivos() {
   entrenoVivo.ejercicios.forEach(e => e.sets.forEach(s => s.done = true));
   renderEntrenoVivo();
@@ -267,7 +345,7 @@ function ajustarTimerDescanso(delta) { restSeconds += delta; }
 function detenerTimerDescanso() { clearInterval(restTimerInt); document.getElementById('rest-timer-bar').style.display = 'none'; }
 
 function cancelarEntrenoVivo() {
-  if (confirm('¿Salir del entrenamiento actual sin guardar?')) {
+  if (confirm('¿Salir sin guardar?')) {
     clearInterval(liveClockInt);
     detenerTimerDescanso();
     navegar('rutina-detalle');
@@ -298,13 +376,9 @@ function finalizarEntrenoVivo() {
   }
 
   db.sesiones.unshift({
-    id: Date.now(),
-    fecha: hoyISO(),
-    disciplina: 'Hipertrofia',
-    nombre: entrenoVivo.nombre,
-    minutos: Math.max(1, Math.round(liveSeconds / 60)),
-    volumen: volTotal,
-    musculos: musculosHechos,
+    id: Date.now(), fecha: hoyISO(), disciplina: 'Hipertrofia',
+    nombre: entrenoVivo.nombre, minutos: Math.max(1, Math.round(liveSeconds / 60)),
+    volumen: volTotal, musculos: musculosHechos,
     notas: `Sesión en vivo (${fmtMMSS(liveSeconds)})`
   });
   guardarDB(db);
@@ -312,20 +386,32 @@ function finalizarEntrenoVivo() {
   abrirRutinaDetalle(rutinaActivaId);
 }
 
-// --- EDITOR DE RUTINAS ---
+// --- EDITOR DE RUTINAS CON PICKER DE CATÁLOGO ---
 let editandoNueva = false;
 function abrirEditorRutina(esNueva) {
   editandoNueva = esNueva;
   const db = cargarDB();
-  const rut = esNueva ? { nombre: '', ejercicios: [{ nombre: '', musculo: 'Empuje', modo: 'bilateral', series: 3, reps: 10, peso: 20 }] }
-    : (db.rutinas.find(r => r.id === rutinaActivaId) || db.rutinas[0]);
+  const rut = esNueva ? { nombre: '', ejercicios: [] } : (db.rutinas.find(r => r.id === rutinaActivaId) || db.rutinas[0]);
 
   document.getElementById('ed-rut-titulo-modal').textContent = esNueva ? 'Nueva Rutina' : `Editar ${rut.nombre}`;
   document.getElementById('ed-rut-nombre').value = rut.nombre;
+
+  const picker = document.getElementById('ed-picker-catalogo');
+  picker.innerHTML = `<option value="">-- Elegir de mi Lista de Ejercicios --</option>` +
+    db.catalogoEjercicios.map(e => `<option value="${e.id}">${e.nombre} (${e.musculo})</option>`).join('');
+
   const cont = document.getElementById('ed-rut-ejercicios');
   cont.innerHTML = '';
   rut.ejercicios.forEach(ej => agregarFilaEditor(ej));
   document.getElementById('modal-rutina-editor').style.display = 'flex';
+}
+
+function agregarDesdePicker() {
+  const id = document.getElementById('ed-picker-catalogo').value;
+  if (!id) return;
+  const db = cargarDB();
+  const ej = db.catalogoEjercicios.find(x => x.id === id);
+  if (ej) agregarFilaEditor({ nombre: ej.nombre, musculo: ej.musculo, modo: ej.modo, series: 3, reps: ej.modo === 'tiempo' ? 45 : 10, peso: 20 });
 }
 
 function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilateral', series: 3, reps: 10, peso: 0 }) {
@@ -333,7 +419,10 @@ function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilater
   div.className = 'card ed-fila';
   div.style.padding = '0.7rem';
   div.innerHTML = `
-    <input class="ed-n" placeholder="Ejercicio" value="${ej.nombre}" />
+    <div class="flex-between">
+      <input class="ed-n" placeholder="Ejercicio" value="${ej.nombre}" />
+      <button type="button" class="btn-ghost-sm" onclick="this.closest('.ed-fila').remove()">✕</button>
+    </div>
     <div class="form-grid mt-1" style="margin-bottom:0;">
       <select class="ed-m">
         <option ${ej.musculo === 'Empuje' ? 'selected' : ''}>Empuje</option>
@@ -384,13 +473,18 @@ function guardarRutinaEditada() {
 }
 
 // ==========================================
-// DISCIPLINAS, YOGA FACIAL Y REPRODUCTOR CLIPS
+// DISCIPLINAS, YOGA FACIAL Y VÍDEOS
 // ==========================================
 function abrirDisciplina(nombre, tipo = 'general') {
   disciplinaActual = nombre;
   tipoDisciplinaActual = tipo;
   document.getElementById('disc-titulo').textContent = nombre;
   cambiarSubtabDisc('entreno');
+
+  const db = cargarDB();
+  const sel = document.getElementById('ej-catalogo-select');
+  sel.innerHTML = `<option value="">-- Elegir de mi lista de ejercicios --</option>` +
+    db.catalogoEjercicios.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('');
 
   document.getElementById('bloque-facial').style.display = tipo === 'facial' ? 'block' : 'none';
   document.getElementById('bloque-timer-rapido').style.display =
@@ -405,6 +499,17 @@ function abrirDisciplina(nombre, tipo = 'general') {
   }
   renderDisciplina();
   navegar('disciplina');
+}
+
+function rellenarDesdeCatalogo(id) {
+  if (!id) return;
+  const db = cargarDB();
+  const ej = db.catalogoEjercicios.find(x => x.id === id);
+  if (!ej) return;
+  document.getElementById('ej-nombre').value = ej.nombre;
+  document.getElementById('ej-modo').value = ej.modo;
+  document.getElementById('ej-musculo').value = ej.musculo;
+  document.getElementById('ej-notas').value = ej.notas || '';
 }
 
 function cambiarSubtabDisc(tab) {
@@ -490,11 +595,10 @@ function guardarSesionFacial() {
     notas: document.getElementById('fac-nota').value.trim()
   });
   guardarDB(db);
-  alert('Rutina facial guardada en tu informe.');
+  alert('Rutina facial guardada.');
   renderDisciplina();
 }
 
-// --- TEMPORIZADOR DE ASALTOS / INTERVALOS ---
 function resetQuickTimer() {
   clearInterval(qtInt); qtRunning = false; qtPhase = 'work'; qtRound = 1;
   qtSec = Number(document.getElementById('qt-work').value) || 60;
@@ -518,23 +622,19 @@ function toggleQuickTimer() {
     if (qtSec <= 0) {
       beep(qtPhase === 'work' ? 440 : 820, 0.25);
       const totalR = Number(document.getElementById('qt-rounds').value) || 5;
-      if (qtPhase === 'work') {
-        qtPhase = 'rest';
-        qtSec = Number(document.getElementById('qt-rest').value) || 30;
-      } else {
+      if (qtPhase === 'work') { qtPhase = 'rest'; qtSec = Number(document.getElementById('qt-rest').value) || 30; }
+      else {
         if (qtRound >= totalR) { clearInterval(qtInt); qtRunning = false; alert('¡Intervalos terminados!'); return; }
-        qtRound++; qtPhase = 'work';
-        qtSec = Number(document.getElementById('qt-work').value) || 60;
+        qtRound++; qtPhase = 'work'; qtSec = Number(document.getElementById('qt-work').value) || 60;
       }
     }
     actualizarUIQuickTimer();
   }, 1000);
 }
 
-// --- REGISTRO DISCIPLINA Y CLIPS DE VÍDEO ---
 function guardarSesionDisciplina() {
   const nombre = document.getElementById('ej-nombre').value.trim();
-  if (!nombre) return alert('Escribe el nombre del ejercicio o sesión.');
+  if (!nombre) return alert('Escribe o selecciona un ejercicio.');
   const series = Number(document.getElementById('ej-series').value) || 1;
   const reps = Number(document.getElementById('ej-reps').value) || 1;
   const peso = Number(document.getElementById('ej-peso').value) || 0;
@@ -559,7 +659,7 @@ function guardarSesionDisciplina() {
 function guardarRecursoVideo() {
   const titulo = document.getElementById('vid-titulo').value.trim();
   const ruta = document.getElementById('vid-ruta').value.trim();
-  if (!titulo || !ruta) return alert('Indica título y ruta/URL del vídeo.');
+  if (!titulo || !ruta) return alert('Indica título y ruta/URL.');
   const db = cargarDB();
   db.videos.unshift({
     id: Date.now(), disciplina: disciplinaActual, titulo,
@@ -579,32 +679,18 @@ function reproducirClip(id) {
   const v = db.videos.find(x => x.id === id);
   if (!v) return;
   if (v.ruta.startsWith('http')) { window.open(v.ruta, '_blank'); return; }
-
   const card = document.getElementById('clip-player-card');
   const player = document.getElementById('video-player');
   card.style.display = 'block';
   document.getElementById('clip-player-title').textContent = `[${v.materia}] ${v.titulo}`;
   document.getElementById('clip-player-meta').textContent = v.inicio ? `Tramo: ${v.inicio} → ${v.fin || 'fin'} · ${v.notas}` : v.notas;
-
   player.src = v.ruta;
   const startSec = parseTiempoASeg(v.inicio) || 0;
   const endSec = parseTiempoASeg(v.fin);
-
   player.onloadedmetadata = () => { player.currentTime = startSec; player.play(); };
-  player.ontimeupdate = () => {
-    if (endSec && player.currentTime >= endSec) {
-      player.pause();
-      player.currentTime = startSec;
-    }
-  };
+  player.ontimeupdate = () => { if (endSec && player.currentTime >= endSec) { player.pause(); player.currentTime = startSec; } };
 }
-
-function cerrarReproductorClip() {
-  const player = document.getElementById('video-player');
-  player.pause();
-  document.getElementById('clip-player-card').style.display = 'none';
-}
-
+function cerrarReproductorClip() { document.getElementById('video-player').pause(); document.getElementById('clip-player-card').style.display = 'none'; }
 function toggleVideoVisto(id) {
   const db = cargarDB();
   const v = db.videos.find(x => x.id === id);
@@ -643,7 +729,7 @@ function renderDisciplina() {
 }
 
 // ==========================================
-// RESPIRACIÓN (GRÁFICO DE LÍNEA), WIM HOF Y APNEA
+// RESPIRACIÓN, WIM HOF Y APNEA
 // ==========================================
 function cambiarModoMente(modo) {
   ['respirar', 'wimhof', 'apnea'].forEach(m => {
@@ -671,14 +757,10 @@ function dibujarGraficoLinea(progreso = 0) {
   ctx.clearRect(0, 0, w, h);
 
   const pts = [
-    { x: 35, y: h - 32 },
-    { x: w * 0.28, y: 32 },
-    { x: w * 0.52, y: 32 },
-    { x: w * 0.76, y: h - 32 },
-    { x: w - 35, y: h - 32 }
+    { x: 35, y: h - 32 }, { x: w * 0.28, y: 32 },
+    { x: w * 0.52, y: 32 }, { x: w * 0.76, y: h - 32 }, { x: w - 35, y: h - 32 }
   ];
 
-  // Etiquetas guía
   ctx.fillStyle = '#64748b';
   ctx.font = 'bold 12px sans-serif';
   ctx.fillText('INSPIRAR', 60, h * 0.55);
@@ -686,7 +768,6 @@ function dibujarGraficoLinea(progreso = 0) {
   ctx.fillText('ESPIRAR', w * 0.65, h * 0.55);
   ctx.fillText('VACÍO', w * 0.83, h - 12);
 
-  // Trazado base
   ctx.strokeStyle = '#334155';
   ctx.lineWidth = 6;
   ctx.lineCap = 'round';
@@ -696,7 +777,6 @@ function dibujarGraficoLinea(progreso = 0) {
   pts.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
   ctx.stroke();
 
-  // Punto móvil
   let px = pts[0].x, py = pts[0].y;
   if (progreso < 0.25) {
     const t = progreso / 0.25;
@@ -772,10 +852,9 @@ function guardarSesionMente(nombre) {
     nombre, minutos: 5, volumen: 0, musculos: { General: 1 }, notas: 'Sesión completada'
   });
   guardarDB(db);
-  alert('Sesión registrada en tu informe.');
+  alert('Sesión registrada.');
 }
 
-// --- WIM HOF ---
 function accionWimHof() {
   const btn = document.getElementById('btn-wh-action');
   if (whEstado === 'idle') {
@@ -829,7 +908,6 @@ function reiniciarWimHof() {
   document.getElementById('wh-rondas-log').innerHTML = '';
 }
 
-// --- TABLAS APNEA CO2 / O2 ---
 function actualizarVistaPB() {
   const db = cargarDB();
   document.getElementById('apnea-pb-input').value = db.apneaPB || 30;
@@ -852,7 +930,6 @@ function iniciarTablaApnea(tipo) {
     if (tipo === 'CO2') ciclos.push({ rest: Math.max(15, 120 - i * 15), hold: Math.round(pb * pct) });
     else ciclos.push({ rest: 90, hold: Math.round(pb * (0.35 + i * 0.07)) });
   }
-
   let idx = 0, enHold = false, seg = ciclos[0].rest;
   apneaGanas = [];
   document.getElementById('apnea-runner').style.display = 'block';
@@ -873,59 +950,179 @@ function iniciarTablaApnea(tipo) {
       if (!enHold) { enHold = true; seg = ciclos[idx].hold; }
       else {
         idx++;
-        if (idx >= ciclos.length) {
-          detenerTablaApnea();
-          guardarSesionMente(`Tabla Apnea ${tipo}`);
-          return;
-        }
+        if (idx >= ciclos.length) { detenerTablaApnea(); guardarSesionMente(`Tabla Apnea ${tipo}`); return; }
         enHold = false; seg = ciclos[idx].rest;
       }
     }
     pintar();
   }, 1000);
 }
-
-function marcarGanasRespirar() {
-  apneaGanas.push(document.getElementById('apnea-clock').textContent);
-  beep(600, 0.08);
-  alert(`Punto de ganas de respirar marcado (${apneaGanas.length}).`);
-}
-
-function detenerTablaApnea() {
-  clearInterval(apneaInt);
-  document.getElementById('apnea-runner').style.display = 'none';
-}
+function marcarGanasRespirar() { apneaGanas.push(document.getElementById('apnea-clock').textContent); beep(600, 0.08); alert(`Punto marcado (${apneaGanas.length}).`); }
+function detenerTablaApnea() { clearInterval(apneaInt); document.getElementById('apnea-runner').style.display = 'none'; }
 
 // ==========================================
-// PÍLDORAS, DIARIO, AGENDA Y BIBLIOTECA
+// AGENDA CON CALENDARIO, "HECHO EN EL DÍA", DIARIO Y BIBLIOTECA
 // ==========================================
-function abrirModalPill() { document.getElementById('modal-pill').style.display = 'flex'; }
-function cerrarModalPill() { document.getElementById('modal-pill').style.display = 'none'; }
-function rellenarPill(n, r, m) {
-  document.getElementById('pill-nombre').value = n;
-  document.getElementById('pill-reps').value = r;
-  document.getElementById('pill-min').value = m;
-}
-function guardarPill() {
-  const nombre = document.getElementById('pill-nombre').value.trim() || 'Píldora de movimiento';
-  const reps = Number(document.getElementById('pill-reps').value) || 20;
-  const min = Number(document.getElementById('pill-min').value) || 2;
-  const db = cargarDB();
-  db.sesiones.unshift({
-    id: Date.now(), fecha: hoyISO(), disciplina: 'Píldora Rápida',
-    nombre: `${reps} ${nombre}`, minutos: min, volumen: 0,
-    musculos: { 'Pierna Anterior': 1 }, notas: 'Descanso en el trabajo'
-  });
-  guardarDB(db);
-  cerrarModalPill();
-  renderInicio();
-}
-
 function mostrarSubDiario(cual) {
-  ['diario', 'agenda', 'bib'].forEach(p => {
+  ['agenda', 'hecho', 'diario', 'bib'].forEach(p => {
     document.getElementById(`panel-${p}`).style.display = p === cual ? 'block' : 'none';
     document.getElementById(`sub-${p}`).classList.toggle('active', p === cual);
   });
+  if (cual === 'agenda') { renderCalendarioAgenda(); renderAgenda(); }
+  if (cual === 'hecho') renderResumenDiaCompleto();
+  if (cual === 'diario') renderDiario();
+  if (cual === 'bib') renderBiblioteca();
+}
+
+function cambiarMesAgenda(delta) {
+  mesAgendaVista = new Date(mesAgendaVista.getFullYear(), mesAgendaVista.getMonth() + delta, 1);
+  renderCalendarioAgenda();
+}
+
+function seleccionarDiaAgenda(iso) {
+  if (!iso) return;
+  fechaAgendaSel = iso;
+  renderCalendarioAgenda();
+  renderAgenda();
+  renderResumenDiaCompleto();
+}
+
+function renderCalendarioAgenda() {
+  const db = cargarDB();
+  const y = mesAgendaVista.getFullYear();
+  const m = mesAgendaVista.getMonth();
+  document.getElementById('cal-mes-titulo').textContent = mesAgendaVista.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  document.getElementById('ag-fecha-label').textContent = fechaAgendaSel;
+  const picker = document.getElementById('hecho-fecha-picker');
+  if (picker) picker.value = fechaAgendaSel;
+
+  const primerDia = new Date(y, m, 1).getDay();
+  const offset = primerDia === 0 ? 6 : primerDia - 1;
+  const diasMes = new Date(y, m + 1, 0).getDate();
+  const hoy = hoyISO();
+
+  let html = '';
+  for (let i = 0; i < offset; i++) html += `<div class="cal-cell empty"></div>`;
+
+  for (let d = 1; d <= diasMes; d++) {
+    const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const tieneAgenda = db.agenda.some(a => a.fecha === iso);
+    const tieneEntreno = db.sesiones.some(s => s.fecha === iso);
+    const tieneDiario = db.diario.some(x => x.fecha === iso);
+
+    html += `
+      <button type="button" class="cal-cell ${iso === hoy ? 'today' : ''} ${iso === fechaAgendaSel ? 'selected' : ''}" onclick="seleccionarDiaAgenda('${iso}')">
+        <span>${d}</span>
+        <div class="cal-dots">
+          ${tieneAgenda ? '<span class="cal-dot"></span>' : ''}
+          ${tieneEntreno ? '<span class="cal-dot" style="background:#f59e0b;"></span>' : ''}
+          ${tieneDiario ? '<span class="cal-dot" style="background:#8b5cf6;"></span>' : ''}
+        </div>
+      </button>`;
+  }
+  document.getElementById('cal-grid').innerHTML = html;
+}
+
+function guardarRecordatorio() {
+  const texto = document.getElementById('ag-texto').value.trim();
+  if (!texto) return alert('Escribe una cita o tarea para la agenda.');
+  const db = cargarDB();
+  db.agenda.unshift({
+    id: Date.now(),
+    fecha: fechaAgendaSel,
+    hora: document.getElementById('ag-hora').value || '',
+    categoria: document.getElementById('ag-cat').value,
+    texto,
+    nota: document.getElementById('ag-nota').value.trim(),
+    hecho: false
+  });
+  guardarDB(db);
+  document.getElementById('ag-texto').value = '';
+  document.getElementById('ag-nota').value = '';
+  renderCalendarioAgenda();
+  renderAgenda();
+}
+
+function toggleRecordatorio(id) {
+  const db = cargarDB();
+  const it = db.agenda.find(x => x.id === id);
+  if (it) it.hecho = !it.hecho;
+  guardarDB(db);
+  renderAgenda();
+  renderResumenDiaCompleto();
+}
+
+function eliminarRecordatorio(id) {
+  const db = cargarDB();
+  db.agenda = db.agenda.filter(x => x.id !== id);
+  guardarDB(db);
+  renderCalendarioAgenda();
+  renderAgenda();
+}
+
+function renderAgenda() {
+  const db = cargarDB();
+  const delDia = db.agenda.filter(a => a.fecha === fechaAgendaSel);
+  document.getElementById('agenda-lista').innerHTML = delDia.length
+    ? delDia.map(a => `
+      <div class="item-row" style="opacity:${a.hecho ? 0.6 : 1};">
+        <div onclick="toggleRecordatorio(${a.id})" style="cursor:pointer; flex:1;">
+          <span class="badge-blue">${a.categoria || 'Agenda'}</span> ${a.hora ? `<strong>${a.hora}</strong>` : ''}
+          <div style="margin-top:0.25rem; ${a.hecho ? 'text-decoration:line-through;' : ''}"><strong>${a.texto}</strong></div>
+          ${a.nota ? `<small class="muted">${a.nota}</small>` : ''}
+        </div>
+        <div style="display:flex; gap:0.4rem;">
+          <button class="btn-ghost-sm" onclick="toggleRecordatorio(${a.id})">${a.hecho ? '✅' : '⬜'}</button>
+          <button class="btn-ghost-sm" onclick="eliminarRecordatorio(${a.id})">🗑</button>
+        </div>
+      </div>`).join('')
+    : `<p class="muted">No hay citas ni tareas anotadas para el ${fechaAgendaSel}.</p>`;
+}
+
+function renderResumenDiaCompleto() {
+  const db = cargarDB();
+  const sesiones = db.sesiones.filter(s => s.fecha === fechaAgendaSel);
+  const tareasHechas = db.agenda.filter(a => a.fecha === fechaAgendaSel && a.hecho);
+  const diarios = db.diario.filter(d => d.fecha === fechaAgendaSel);
+
+  let bloques = [];
+
+  sesiones.forEach(s => {
+    bloques.push(`
+      <div class="item-row">
+        <div>
+          <span class="badge-blue">🏋️ ${s.disciplina}</span>
+          <div style="margin-top:0.25rem;"><strong>${s.nombre}</strong></div>
+          <small class="muted">${s.minutos} min ${s.volumen ? '· ' + Math.round(s.volumen) + ' kg' : ''} ${s.notas ? '· ' + s.notas : ''}</small>
+        </div>
+      </div>`);
+  });
+
+  tareasHechas.forEach(t => {
+    bloques.push(`
+      <div class="item-row">
+        <div>
+          <span class="badge-blue" style="background:#dcfce7; color:#166534;">✅ Agenda (${t.categoria || 'Tarea'})</span>
+          <div style="margin-top:0.25rem;"><strong>${t.texto}</strong> ${t.hora ? `(${t.hora})` : ''}</div>
+          ${t.nota ? `<small class="muted">${t.nota}</small>` : ''}
+        </div>
+      </div>`);
+  });
+
+  diarios.forEach(d => {
+    bloques.push(`
+      <div class="item-row">
+        <div>
+          <span class="badge-blue" style="background:#ede9fe; color:#5b21b6;">🌙 Diario · Salud ${d.salud}/5</span>
+          <div style="margin-top:0.25rem;"><strong>3 buenas:</strong> ${d.buenas}</div>
+          ${d.mejora ? `<small class="muted"><strong>A mejorar:</strong> ${d.mejora}</small>` : ''}
+        </div>
+      </div>`);
+  });
+
+  document.getElementById('resumen-dia-completo').innerHTML = bloques.length
+    ? bloques.join('')
+    : `<p class="muted">Todavía no hay actividades completadas ni tareas marcadas el <strong>${fechaAgendaSel}</strong>.</p>`;
 }
 
 function guardarDiario() {
@@ -952,41 +1149,6 @@ function renderDiario() {
         <p class="muted" style="margin:0;"><strong>A mejorar:</strong> ${d.mejora}</p>
       </div>
     </div>`).join('') || '<p class="muted">Aún no hay entradas nocturnas.</p>';
-}
-
-function guardarRecordatorio() {
-  const texto = document.getElementById('ag-texto').value.trim();
-  if (!texto) return;
-  const db = cargarDB();
-  db.agenda.unshift({
-    id: Date.now(), texto,
-    fecha: document.getElementById('ag-fecha').value || hoyISO(),
-    hora: document.getElementById('ag-hora').value || '',
-    hecho: false
-  });
-  guardarDB(db);
-  document.getElementById('ag-texto').value = '';
-  renderAgenda();
-}
-
-function toggleRecordatorio(id) {
-  const db = cargarDB();
-  const it = db.agenda.find(x => x.id === id);
-  if (it) it.hecho = !it.hecho;
-  guardarDB(db);
-  renderAgenda();
-}
-
-function renderAgenda() {
-  const db = cargarDB();
-  document.getElementById('agenda-lista').innerHTML = db.agenda.map(a => `
-    <div class="item-row" onclick="toggleRecordatorio(${a.id})" style="cursor:pointer; opacity:${a.hecho ? 0.55 : 1};">
-      <div>
-        <strong style="${a.hecho ? 'text-decoration:line-through;' : ''}">${a.texto}</strong>
-        <div class="muted">${a.fecha} ${a.hora}</div>
-      </div>
-      <span>${a.hecho ? '✅' : '⬜'}</span>
-    </div>`).join('') || '<p class="muted">Sin recordatorios pendientes.</p>';
 }
 
 function guardarBiblioteca() {
@@ -1020,8 +1182,30 @@ function renderBiblioteca() {
 }
 
 // ==========================================
-// INFORME VISUAL, MAPA MUSCULAR Y PESO
+// PÍLDORAS, INFORME, VOZ Y CARRUSELES PC
 // ==========================================
+function abrirModalPill() { document.getElementById('modal-pill').style.display = 'flex'; }
+function cerrarModalPill() { document.getElementById('modal-pill').style.display = 'none'; }
+function rellenarPill(n, r, m) {
+  document.getElementById('pill-nombre').value = n;
+  document.getElementById('pill-reps').value = r;
+  document.getElementById('pill-min').value = m;
+}
+function guardarPill() {
+  const nombre = document.getElementById('pill-nombre').value.trim() || 'Píldora de movimiento';
+  const reps = Number(document.getElementById('pill-reps').value) || 20;
+  const min = Number(document.getElementById('pill-min').value) || 2;
+  const db = cargarDB();
+  db.sesiones.unshift({
+    id: Date.now(), fecha: hoyISO(), disciplina: 'Píldora Rápida',
+    nombre: `${reps} ${nombre}`, minutos: min, volumen: 0,
+    musculos: { 'Pierna Anterior': 1 }, notas: 'Descanso en el trabajo'
+  });
+  guardarDB(db);
+  cerrarModalPill();
+  renderInicio();
+}
+
 function abrirModalPeso() { document.getElementById('modal-peso').style.display = 'flex'; }
 function guardarPeso() {
   const kg = Number(document.getElementById('input-peso-kg').value);
@@ -1044,11 +1228,10 @@ function renderInforme() {
     <div class="kpi-box"><strong>${totalVol > 1000 ? (totalVol / 1000).toFixed(1) + 'K' : Math.round(totalVol)}</strong><small>Volumen (kg)</small></div>
   `;
 
-  // Últimos 7 días
   const dias = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
-    const iso = d.toISOString().slice(0, 10);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const count = db.sesiones.filter(s => s.fecha === iso).length;
     dias.push({ iso, num: d.getDate(), label: d.toLocaleDateString('es-ES', { weekday: 'short' }), count });
   }
@@ -1060,7 +1243,6 @@ function renderInforme() {
       <span>${d.label}</span>
     </div>`).join('');
 
-  // Mapa Muscular y Equilibrio
   const mCount = {};
   db.sesiones.forEach(s => {
     if (s.musculos) Object.entries(s.musculos).forEach(([k, v]) => mCount[k] = (mCount[k] || 0) + v);
@@ -1080,10 +1262,9 @@ function renderInforme() {
   const emp = mCount['Empuje'] || 0, trac = mCount['Tracción'] || 0, post = mCount['Cadena Posterior'] || 0;
   let msg = '✅ Buen equilibrio general entre grupos musculares.';
   if (emp > trac + 4) msg = `⚠️ Más Empuje (${emp} series) que Tracción (${trac}). Sugerencia: añade Remo sentado o Tirón frontal.`;
-  else if (post < 3 && (mCount['Pierna Anterior'] || 0) > 4) msg = `⚠️ Pierna anterior muy activa frente a Cadena Posterior (${post}). Sugerencia: añade peso muerto rumano o puente de glúteo.`;
+  else if (post < 3 && (mCount['Pierna Anterior'] || 0) > 4) msg = `⚠️ Pierna anterior muy activa frente a Cadena Posterior (${post}). Sugerencia: añade peso muerto rumano.`;
   document.getElementById('equilibrio-box').innerHTML = msg;
 
-  // Gráfica de Peso
   const pesos = db.pesos || [];
   if (pesos.length) {
     document.getElementById('peso-actual-val').textContent = `${pesos[pesos.length - 1].kg} kg`;
@@ -1094,22 +1275,15 @@ function renderInforme() {
       const y = 70 - ((p.kg - minP) / Math.max(1, maxP - minP)) * 55;
       return `${x},${y}`;
     }).join(' ');
-    document.getElementById('peso-chart-wrap').innerHTML = `
-      <svg viewBox="0 0 300 85" width="100%" height="85">
-        <polyline fill="none" stroke="#2563eb" stroke-width="3" points="${pts}" />
-      </svg>`;
+    document.getElementById('peso-chart-wrap').innerHTML = `<svg viewBox="0 0 300 85" width="100%" height="85"><polyline fill="none" stroke="#2563eb" stroke-width="3" points="${pts}" /></svg>`;
   }
 
-  // Historial
   document.getElementById('inf-historial').innerHTML = db.sesiones.slice(0, 15).map(s => `
     <div class="item-row">
       <div><strong>${s.nombre}</strong> <span class="muted">(${s.disciplina})</span><br/><small class="muted">${s.fecha} · ${s.minutos} min ${s.volumen ? '· ' + Math.round(s.volumen) + ' kg' : ''}</small></div>
     </div>`).join('') || '<p class="muted">Aún no hay entrenamientos registrados.</p>';
 }
 
-// ==========================================
-// DICTADO POR VOZ Y CONTEXTO GEMINI
-// ==========================================
 function dictarPorVoz(targetId) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return alert('Tu navegador no soporta dictado por voz nativo.');
@@ -1128,21 +1302,14 @@ function copiarContextoGemini() {
 - Sesiones totales: ${db.sesiones.length}
 - Últimas 5 sesiones: ${JSON.stringify(db.sesiones.slice(0, 5))}
 - Peso actual: ${db.pesos[db.pesos.length - 1]?.kg || 'N/A'} kg | PB Apnea: ${db.apneaPB}s
+- Agenda hoy: ${JSON.stringify(db.agenda.filter(a => a.fecha === hoyISO()))}
 - Libros/Podcasts recientes: ${JSON.stringify(db.biblioteca.slice(0, 4))}
-- Último Diario: ${JSON.stringify(db.diario[0] || {})}
 Quiero analizar mis datos o añadir la siguiente mejora:`;
   navigator.clipboard.writeText(resumen).then(() => alert('Resumen copiado. Pégalo en nuestro chat de Gemini.'));
 }
 
-// INICIALIZAR APP
-aplicarTema();
-renderInicio();
-// ==========================================
-// DESLIZAR CARRUSELES CON FLECHAS Y RATÓN (PC)
-// ==========================================
 function activarCarruseles() {
   document.querySelectorAll('.carousel-row').forEach(row => {
-    // 1. Cambia el texto "Desliza ->" por botones reales ‹ y ›
     const header = row.previousElementSibling;
     if (header && header.classList.contains('section-header')) {
       const hint = header.querySelector('.swipe-hint');
@@ -1156,48 +1323,28 @@ function activarCarruseles() {
         hint.replaceWith(box);
       }
     }
-
-    // 2. Arrastrar manteniendo pulsado el botón izquierdo del ratón (drag)
     let presionado = false, inicioX = 0, scrollInicial = 0, arrastro = false;
-
     row.addEventListener('mousedown', (e) => {
-      presionado = true;
-      arrastro = false;
-      inicioX = e.pageX - row.offsetLeft;
-      scrollInicial = row.scrollLeft;
-      row.style.cursor = 'grabbing';
-      row.style.scrollSnapType = 'none';
+      presionado = true; arrastro = false;
+      inicioX = e.pageX - row.offsetLeft; scrollInicial = row.scrollLeft;
+      row.style.cursor = 'grabbing'; row.style.scrollSnapType = 'none';
     });
-
-    const soltar = () => {
-      presionado = false;
-      row.style.cursor = 'grab';
-      row.style.scrollSnapType = 'x mandatory';
-    };
+    const soltar = () => { presionado = false; row.style.cursor = 'grab'; row.style.scrollSnapType = 'x mandatory'; };
     row.addEventListener('mouseleave', soltar);
     row.addEventListener('mouseup', soltar);
-
     row.addEventListener('mousemove', (e) => {
       if (!presionado) return;
       e.preventDefault();
-      const x = e.pageX - row.offsetLeft;
-      const mov = (x - inicioX) * 1.4;
+      const mov = ((e.pageX - row.offsetLeft) - inicioX) * 1.4;
       if (Math.abs(mov) > 6) arrastro = true;
       row.scrollLeft = scrollInicial - mov;
     });
-
-    // Evita abrir una tarjeta si solo estabas arrastrando
-    row.addEventListener('click', (e) => {
-      if (arrastro) { e.preventDefault(); e.stopPropagation(); arrastro = false; }
-    }, true);
-
-    // 3. Mover con la rueda del ratón (wheel)
-    row.addEventListener('wheel', (e) => {
-      if (Math.abs(e.deltaY) > 0 && row.scrollWidth > row.clientWidth) {
-        e.preventDefault();
-        row.scrollLeft += e.deltaY;
-      }
-    }, { passive: false });
+    row.addEventListener('click', (e) => { if (arrastro) { e.preventDefault(); e.stopPropagation(); arrastro = false; } }, true);
   });
 }
+
+// INICIALIZAR
+aplicarTema();
+renderInicio();
 activarCarruseles();
+sincronizarDesdeNube(false);
