@@ -150,3 +150,40 @@ function exportarWord() {
   a.download = `Informe_MiAppGym_${desde}_${hasta}.doc`;
   a.click();
 }
+// ==========================================
+// SINCRONIZACIÓN AUTOMÁTICA EN LA NUBE (FIREBASE)
+// ==========================================
+const FIREBASE_URL = "https://miappgym-392ec-default-rtdb.europe-west1.firebasedatabase.app"; // Ej: https://miappgym-xxxxx-default-rtdb.europe-west1.firebasedatabase.app
+const CLAVE_SECRETA = "1882";
+
+// Envía tus datos a la nube cada vez que guardas algo
+const guardarDBLocal = guardarDB;
+guardarDB = function(db) {
+  db._ultimaActualizacion = Date.now();
+  guardarDBLocal(db);
+  if (FIREBASE_URL.startsWith("http")) {
+    fetch(`${FIREBASE_URL}/${CLAVE_SECRETA}.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(db)
+    }).catch(() => {});
+  }
+};
+
+// Descarga la versión más reciente al abrir la app
+async function sincronizarDesdeNube() {
+  if (!FIREBASE_URL.startsWith("http")) return;
+  try {
+    const res = await fetch(`${FIREBASE_URL}/${CLAVE_SECRETA}.json`);
+    const nube = await res.json();
+    const local = cargarDB();
+    if (nube && (!local._ultimaActualizacion || nube._ultimaActualizacion > local._ultimaActualizacion)) {
+      guardarDBLocal({ ...DEFAULT_STATE, ...nube });
+      if (typeof renderInicio === "function") renderInicio();
+    } else if (local._ultimaActualizacion && (!nube || local._ultimaActualizacion > nube._ultimaActualizacion)) {
+      guardarDB(local);
+    }
+  } catch (e) {}
+}
+
+window.addEventListener("load", sincronizarDesdeNube);
