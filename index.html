@@ -1403,6 +1403,55 @@
     </div>
   </div>
 
+  <!-- MODAL 10: CREAR TARJETA PERSONALIZADA DE ANATOMÍA / REPASO -->
+  <div id="modal-nueva-tarjeta-anat" class="modal" style="display:none;">
+    <div class="modal-content modal-lg">
+      <div class="flex-between mb-1">
+        <h3 style="margin:0;">➕ Nueva Tarjeta de Repaso</h3>
+        <button class="btn-ghost-sm" onclick="document.getElementById('modal-nueva-tarjeta-anat').style.display='none'">✕</button>
+      </div>
+      <p class="muted">Crea tus propias tarjetas (por ejemplo, de anatomía, biomecánica o apuntes) y se guardarán junto a las demás.</p>
+
+      <label>Título o nombre de la tarjeta *</label>
+      <input type="text" id="nt-anat-nombre" placeholder="Ej. Subescapular o Regla de oro al estrangular" />
+
+      <div class="form-grid">
+        <div>
+          <label>Subtítulo o nombre en inglés (opcional)</label>
+          <input type="text" id="nt-anat-en" placeholder="Ej. Subscapularis o Apunte UNED" />
+        </div>
+        <div>
+          <label>Región / Categoría</label>
+          <input type="text" id="nt-anat-region" list="datalist-regiones-anat" value="Cadera" placeholder="Ej. Cadera, Espalda, Estudio..." />
+          <datalist id="datalist-regiones-anat"></datalist>
+        </div>
+      </div>
+
+      <label>Anverso / Origen o Contexto</label>
+      <div class="voice-row">
+        <input type="text" id="nt-anat-origen" placeholder="Ej. Fosa subescapular de la escápula..." />
+        <button class="btn-mic" onclick="dictarPorVoz('nt-anat-origen')">🎤</button>
+      </div>
+
+      <label>Reverso 1 / Inserción o Clave</label>
+      <div class="voice-row">
+        <input type="text" id="nt-anat-insercion" placeholder="Ej. Tubérculo menor del húmero..." />
+        <button class="btn-mic" onclick="dictarPorVoz('nt-anat-insercion')">🎤</button>
+      </div>
+
+      <label>Reverso 2 / Función o Explicación</label>
+      <div class="voice-row">
+        <textarea id="nt-anat-funcion" rows="2" placeholder="Ej. Rotación interna del hombro y estabilización..."></textarea>
+        <button class="btn-mic" onclick="dictarPorVoz('nt-anat-funcion')">🎤</button>
+      </div>
+
+      <div class="btn-row-2 mt-1">
+        <button class="btn-primary-full" onclick="guardarNuevaTarjetaAnatomia()">💾 GUARDAR TARJETA</button>
+        <button class="btn-outline-full" onclick="document.getElementById('modal-nueva-tarjeta-anat').style.display='none'">CANCELAR</button>
+      </div>
+    </div>
+  </div>
+  
   <!-- SCRIPTS MODULARES DE LA APLICACIÓN -->
   <script src="datos.js"></script>
   <script src="app.js"></script>
