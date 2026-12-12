@@ -1,45 +1,50 @@
-// Service Worker de MiAppGym v6 (actualiza solo el diseño/código, nunca borra tus datos)
-const CACHE_NAME = 'miappgym-cache-v6';
+// ============================================================================
+// SW.JS - Service Worker de MiAppGym v6
+// Función: Guarda los archivos de diseño/código para que la app abra rápido
+// y sin internet, pero SIEMPRE deja pasar libremente los datos de Firebase.
+// ============================================================================
+
+const CACHE_NAME = 'miappgym-v6-modular';
 const ASSETS = [
   './',
   './index.html',
   './estilos.css',
   './datos.js',
-  './app.js'
+  './app.js',
+  './bjj.js',
+  './mente_extra.js',
+  './manifest.json'
 ];
 
-self.addEventListener('install', (event) => {
+// Al instalar, guarda en caché los archivos principales y activa al instante
+self.addEventListener('install', (e) => {
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS).catch(() => {}))
-  );
+  e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS).catch(() => {})));
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
+// Al activar, borra cachés de versiones anteriores (v5, etc.) sin tocar localStorage
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    )
   );
+  self.clients.claim();
 });
 
-// Estrategia Network-First: siempre intenta traer la última versión de GitHub y si no hay red usa caché
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const url = event.request.url;
-  // No cachear peticiones a Firebase ni CDNs externos dinámicos
-  if (url.includes('firebaseio.com') || url.includes('googleapis.com') || url.includes('gstatic.com')) {
-    return;
-  }
-  event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+// Estrategia Network-First: siempre busca la versión más nueva en GitHub primero
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  if (e.request.url.includes('firebasedatabase.app')) return;
+  e.respondWith(
+    fetch(e.request)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(e.request, copy));
         }
-        return response;
+        return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(e.request))
   );
 });
