@@ -1,4 +1,4 @@
-const CACHE_NAME = 'miappgym-v5';
+const CACHE_NAME = 'miappgym-v6';
 const ASSETS = ['./', './index.html', './estilos.css', './datos.js', './app.js', './manifest.json'];
 
 self.addEventListener('install', (e) => {
@@ -16,7 +16,12 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.url.includes('firebasedatabase.app')) return;
+  if (
+    e.request.url.includes('firebasedatabase.app') ||
+    e.request.url.includes('cdn.jsdelivr.net')
+  ) {
+    return;
+  }
   e.respondWith(
     fetch(e.request)
       .then((res) => {

@@ -28,16 +28,16 @@
   <main id="app-container">
 
     <!-- ==========================================
-         PESTALLA 1: INICIO (4 CARRUSELES)
+         PESTALLA 1: INICIO (CONTADOR DIARIO + 4 CARRUSELES)
          ========================================== -->
     <section id="view-inicio" class="view active">
       <div class="hero-banner">
         <div class="hero-top">
           <div>
-            <span class="hero-tag">RESUMEN GLOBAL</span>
-            <h2>Tu Centro Personal</h2>
+            <span class="hero-tag">CONTADOR DE EJERCICIO DIARIO</span>
+            <h2>Actividad de Hoy</h2>
           </div>
-          <button class="btn-glass" onclick="navegar('informe')">Ver Informe →</button>
+          <button class="btn-glass" onclick="navegar('diario'); mostrarSubDiario('hecho')">Ver Hoy →</button>
         </div>
         <div class="hero-stats" id="hero-stats"></div>
       </div>
@@ -47,7 +47,8 @@
         <button class="quick-chip" onclick="abrirCatalogoEjercicios()">📋 Ejercicios</button>
         <button class="quick-chip" onclick="abrirRutinaDetalle()">🏋️ Rutinas</button>
         <button class="quick-chip" onclick="navegar('diario'); mostrarSubDiario('agenda')">📅 Agenda</button>
-        <button class="quick-chip" onclick="navegar('diario'); mostrarSubDiario('hecho')">✅ Hecho Hoy</button>
+        <button class="quick-chip" onclick="navegar('diario'); mostrarSubDiario('hecho')">✅ Registro Hoy</button>
+        <button class="quick-chip" onclick="navegar('respiracion')">🫁 Respirar</button>
       </div>
 
       <!-- FILA 1: CUERPO Y RENDIMIENTO -->
@@ -62,8 +63,8 @@
           </div>
           <div class="card-body">
             <span class="badge-pill">Catálogo</span>
-            <h4>Lista de Ejercicios</h4>
-            <p>2 fotos, realizar sueltos y grupos</p>
+            <h4>Ejercicios</h4>
+            <p>Fichas, GIFs, PR y series en vivo</p>
             <div class="card-arrow">Entrar →</div>
           </div>
         </div>
@@ -197,7 +198,7 @@
           <div class="card-body">
             <span class="badge-pill">Breathe</span>
             <h4>Respiración</h4>
-            <p>Cuadrada, 4-7-8 y Wim Hof</p>
+            <p>Doble reloj por fase y total</p>
             <div class="card-arrow">Abrir →</div>
           </div>
         </div>
@@ -262,9 +263,9 @@
             <svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="20" stroke="#fff" stroke-width="4"/><path d="M23 32l6 6 12-12" stroke="#d1fae5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
           <div class="card-body">
-            <span class="badge-pill">Actividad</span>
+            <span class="badge-pill">Diario</span>
             <h4>Registro del Día</h4>
-            <p>Todo lo hecho y marcado hoy</p>
+            <p>Contador diario y borrado</p>
             <div class="card-arrow">Ver hoy →</div>
           </div>
         </div>
@@ -300,7 +301,7 @@
           <div class="card-body">
             <span class="badge-pill">Estadísticas</span>
             <h4>Informe Global</h4>
-            <p>Mapa muscular, peso y Word</p>
+            <p>Tiempos, mapa muscular y Word</p>
             <div class="card-arrow">Ver informe →</div>
           </div>
         </div>
@@ -308,7 +309,199 @@
     </section>
 
     <!-- ==========================================
-         PESTALLA 2A: DETALLE DE RUTINA
+         PESTALLA 2A: EJERCICIOS (DISEÑO MODERNO CON LUPA, FILTRO Y BOTÓN FLOTANTE +)
+         ========================================== -->
+    <section id="view-catalogo-ejercicios" class="view">
+      <div class="ej-header-clean">
+        <h2>EJERCICIOS</h2>
+        <button class="btn-icon-clean" onclick="toggleBuscadorEjercicios()" title="Buscar por nombre o músculo (ej. tríceps)">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </button>
+      </div>
+
+      <!-- BUSCADOR DESPLEGABLE -->
+      <div id="cat-search-bar" class="ej-search-wrap" style="display:none;">
+        <input type="text" id="cat-buscar" placeholder="Buscar ejercicio o músculo (ej. tríceps, glúteo)..." oninput="renderCatalogoEjercicios()" />
+        <button class="btn-ghost-sm" onclick="limpiarBuscadorEjercicios()">✕</button>
+      </div>
+
+      <!-- FILA DE PÍLDORAS: FILTRO TODOS (N), GRUPOS Y BIBLIOTECA GIFS -->
+      <div class="ej-pill-row">
+        <button class="ej-filter-pill active" id="btn-filtro-todos" onclick="togglePanelFiltroGrupos()">
+          <span>⧩</span> <span id="cat-filtro-texto">Todos (0)</span>
+        </button>
+        <button class="ej-filter-pill" id="btn-toggle-grupos-mgmt" onclick="togglePanelGestionGrupos()">💪 Grupos</button>
+        <button class="ej-filter-pill pill-accent" onclick="abrirModalBiblioOnline()">🌐 Biblioteca GIFs</button>
+      </div>
+
+      <!-- PANEL DESPLEGABLE DE FILTRO POR GRUPO MUSCULAR -->
+      <div id="cat-chips-panel" class="card" style="display:none; padding:0.85rem;">
+        <div id="cat-chips-list" class="chips-wrap"></div>
+      </div>
+
+      <!-- PANEL GESTIÓN DE GRUPOS MUSCULARES -->
+      <div id="cat-panel-grupos" class="card" style="display:none;">
+        <div class="flex-between mb-1">
+          <h3 style="margin:0;">Gestionar Grupos Musculares</h3>
+          <button class="btn-ghost-sm" onclick="togglePanelGestionGrupos()">Cerrar ✕</button>
+        </div>
+        <div class="voice-row">
+          <input type="text" id="nuevo-grupo-nombre" placeholder="Nuevo grupo (ej. Antebrazo, Gemelos)..." />
+          <button class="btn-pill" onclick="anadirGrupoMuscular()">+ Añadir</button>
+        </div>
+        <div id="grupos-lista" class="list-stack"></div>
+      </div>
+
+      <!-- LISTA VISUAL DE EJERCICIOS (RECIENTE + TODOS) -->
+      <div id="cat-panel-ej">
+        <div id="catalogo-recientes-wrap" style="display:none;">
+          <div class="ej-section-label">RECIENTE</div>
+          <div id="catalogo-recientes" class="list-stack mb-1"></div>
+        </div>
+        <div class="ej-section-label" id="catalogo-todos-label">TODOS LOS EJERCICIOS</div>
+        <div id="catalogo-lista" class="list-stack"></div>
+      </div>
+
+      <!-- BOTÓN FLOTANTE NEGRO "+" -->
+      <button class="fab-black" onclick="abrirModalEjercicio(null)" title="Añadir nuevo ejercicio">+</button>
+    </section>
+
+    <!-- ==========================================
+         PESTALLA 2B: FICHA DETALLE DEL EJERCICIO (INSTRUCCIONES + REGISTROS)
+         ========================================== -->
+    <section id="view-ejercicio-detalle" class="view">
+      <div class="ej-sheet-container">
+        <div class="flex-between mb-1">
+          <button class="btn-ghost-sm" onclick="abrirCatalogoEjercicios()">← Ejercicios</button>
+          <div style="display:flex; gap:0.4rem;">
+            <button class="btn-ghost-sm" onclick="abrirModalEjercicio(ejercicioSeleccionadoId)">✎ Editar</button>
+            <button class="btn-ghost-sm" style="color:#dc2626;" onclick="eliminarEjercicioActual()">🗑</button>
+          </div>
+        </div>
+
+        <!-- PESTAÑAS INSTRUCCIONES / REGISTROS -->
+        <div class="underline-tabs">
+          <button class="u-tab active" id="det-tab-inst" onclick="cambiarTabDetalleEj('inst')">INSTRUCCIONES</button>
+          <button class="u-tab" id="det-tab-reg" onclick="cambiarTabDetalleEj('reg')">REGISTROS</button>
+        </div>
+
+        <!-- PANEL 1: INSTRUCCIONES -->
+        <div id="det-panel-inst">
+          <div id="det-media-box" class="det-media-frame"></div>
+
+          <h2 id="det-titulo" class="det-title">Nombre del ejercicio</h2>
+
+          <!-- AÑADIR NOTA RÁPIDA -->
+          <div class="det-note-input-wrap">
+            <input type="text" id="det-nota-rapida" placeholder="Añadir nota personal..." onchange="guardarNotaRapidaEjercicio()" />
+            <button type="button" class="btn-note-save" onclick="guardarNotaRapidaEjercicio()" title="Guardar nota">✎</button>
+          </div>
+
+          <!-- METADATOS: GRUPO MUSCULAR, MÚSCULO PRINCIPAL Y EQUIPO -->
+          <div class="det-meta-table">
+            <div class="det-meta-row">
+              <span class="det-meta-k">GRUPO MUSCULAR</span>
+              <span class="det-meta-v" id="det-grupo">-</span>
+            </div>
+            <div class="det-meta-row">
+              <span class="det-meta-k">MÚSCULO PRINCIPAL</span>
+              <span class="det-meta-v" id="det-musculo-principal">-</span>
+            </div>
+            <div class="det-meta-row">
+              <span class="det-meta-k">EQUIPO</span>
+              <span class="det-meta-v" id="det-equipo">-</span>
+            </div>
+          </div>
+
+          <div id="det-guia-bloques" class="det-guide"></div>
+        </div>
+
+        <!-- PANEL 2: REGISTROS, PR Y PROGRESIÓN -->
+        <div id="det-panel-reg" style="display:none;">
+          <div id="det-registros-contenido"></div>
+        </div>
+
+        <!-- BOTÓN FIJO INFERIOR: REALIZAR EJERCICIO -->
+        <div class="det-bottom-cta">
+          <button class="btn-blue-cta" onclick="iniciarEjercicioSueltoVivo()">▶ REALIZAR EJERCICIO</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTALLA 2C: REALIZAR EJERCICIO SUELTO EN VIVO (CON TOGGLE IZQ/DER Y TIEMPO)
+         ========================================== -->
+    <section id="view-ejercicio-vivo" class="view">
+      <div class="live-topbar">
+        <button class="btn-ghost-sm" onclick="cancelarEjercicioSueltoVivo()">← Cancelar</button>
+        <div class="live-clock-box">
+          <small id="solo-ej-nombre">Ejercicio</small>
+          <strong id="solo-stopwatch">00:00</strong>
+        </div>
+        <button class="btn-timer-pill" onclick="iniciarTimerDescanso(60)">⏱ 60s</button>
+      </div>
+
+      <div id="solo-rest-bar" class="rest-bar" style="display:none;">
+        <span id="solo-rest-label">⏳ Descanso: <strong>01:00</strong></span>
+        <div class="rest-controls">
+          <button onclick="ajustarTimerDescanso(15)">+15s</button>
+          <button onclick="detenerTimerDescanso()">✕</button>
+        </div>
+      </div>
+
+      <!-- INTERRUPTOR POR LADO (IZQUIERDA / DERECHA) -->
+      <div class="card" style="padding:0.95rem;">
+        <label class="switch-row" style="margin:0;">
+          <div>
+            <strong style="color:var(--text); font-size:0.95rem;">Por lado (Izquierda / Derecha)</strong>
+            <div class="muted" style="font-size:0.78rem;">Duplica cada serie en Izquierda y Derecha</div>
+          </div>
+          <span class="toggle-switch">
+            <input type="checkbox" id="solo-toggle-lado" onchange="togglePorLadoEnVivo(this.checked)" />
+            <span class="toggle-slider"></span>
+          </span>
+        </label>
+      </div>
+
+      <!-- TEMPORIZADOR DE EJERCICIO (SOLO SI ES MODO POR TIEMPO) -->
+      <div id="solo-tiempo-box" class="card" style="display:none;">
+        <h3 style="margin-bottom:0.5rem;">⏱ Tiempo objetivo de la serie</h3>
+        <div class="btn-row-2">
+          <label>Minutos<input type="number" id="solo-obj-min" value="0" min="0" max="59" onchange="sincronizarObjetivoTiempoSolo()" /></label>
+          <label>Segundos<input type="number" id="solo-obj-seg" value="45" min="0" max="59" onchange="sincronizarObjetivoTiempoSolo()" /></label>
+        </div>
+        <div class="interval-display">
+          <span id="solo-cd-estado">Configura el tiempo y pulsa iniciar</span>
+          <strong id="solo-cd-display">00:45</strong>
+        </div>
+        <div class="btn-row-2 mt-1">
+          <button class="btn-primary-full" id="btn-solo-cd" onclick="toggleCuentaAtrasSolo()">▶ Iniciar tiempo</button>
+          <button class="btn-outline-full" onclick="resetCuentaAtrasSolo()">↺ Reiniciar</button>
+        </div>
+      </div>
+
+      <!-- SERIES ACTIVAS -->
+      <div class="card">
+        <div class="flex-between mb-1">
+          <h3 style="margin:0;">Series</h3>
+          <span class="muted" id="solo-series-resumen">0/1 hechas</span>
+        </div>
+        <div id="solo-series-list" class="list-stack"></div>
+        <button class="btn-outline-full mt-1" onclick="anadirSerieSuelta()">+ Añadir serie</button>
+
+        <div class="voice-row mt-1" style="margin-bottom:0;">
+          <input type="text" id="solo-nota-sesion" placeholder="Nota de esta sesión (opcional)..." />
+          <button class="btn-mic" onclick="dictarPorVoz('solo-nota-sesion')">🎤</button>
+        </div>
+      </div>
+
+      <div class="det-bottom-cta">
+        <button class="btn-finish-cta" onclick="finalizarEjercicioSueltoVivo()">✔ FINALIZAR Y GUARDAR</button>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTALLA 2D: DETALLE DE RUTINA
          ========================================== -->
     <section id="view-rutina-detalle" class="view">
       <div class="routine-blue-header">
@@ -328,50 +521,15 @@
           <button class="btn-outline-full" onclick="abrirEditorRutina(false)">✎ EDITAR RUTINA</button>
           <button class="btn-outline-full" onclick="abrirEditorRutina(true)">+ NUEVA RUTINA</button>
         </div>
-        <button class="btn-ghost-sm" style="width:100%; padding:0.75rem;" onclick="abrirCatalogoEjercicios()">📋 Lista de Ejercicios (Realizar sueltos / 2 Fotos / Grupos)</button>
+        <div class="btn-row-2">
+          <button class="btn-ghost-sm" style="padding:0.7rem;" onclick="duplicarRutinaActual()">📄 Duplicar Rutina</button>
+          <button class="btn-ghost-sm" style="padding:0.7rem;" onclick="abrirCatalogoEjercicios()">📋 Ver Ejercicios</button>
+        </div>
       </div>
     </section>
 
     <!-- ==========================================
-         PESTALLA 2B: CATÁLOGO DE EJERCICIOS + GRUPOS MUSCULARES
-         ========================================== -->
-    <section id="view-catalogo-ejercicios" class="view">
-      <div class="routine-blue-header">
-        <div class="flex-between">
-          <button class="btn-back-white" onclick="navegar('inicio')">← Inicio</button>
-          <button class="btn-glass" onclick="abrirModalEjercicio(null)">+ Nuevo Ejercicio</button>
-        </div>
-        <h2>Lista de Ejercicios</h2>
-        <p>Toca un ejercicio para realizarlo al momento o gestiona tus grupos</p>
-        <div class="segmented-control">
-          <button class="seg-btn active" id="cat-tab-ej" onclick="cambiarSubtabCatalogo('ej')">🏋️ Ejercicios</button>
-          <button class="seg-btn" id="cat-tab-grupos" onclick="cambiarSubtabCatalogo('grupos')">💪 Grupos Musculares</button>
-        </div>
-      </div>
-
-      <!-- SUBPANEL 1: LISTA DE EJERCICIOS -->
-      <div id="cat-panel-ej" class="card">
-        <div class="form-grid">
-          <input type="text" id="cat-buscar" placeholder="🔍 Buscar (sin tildes ni mayúsculas)..." oninput="renderCatalogoEjercicios()" />
-          <select id="cat-filtro-musculo" onchange="renderCatalogoEjercicios()"></select>
-        </div>
-        <div id="catalogo-lista" class="list-stack mt-1"></div>
-      </div>
-
-      <!-- SUBPANEL 2: GESTIÓN DE GRUPOS MUSCULARES -->
-      <div id="cat-panel-grupos" class="card" style="display:none;">
-        <h3>Grupos Musculares / Zonas</h3>
-        <p class="muted">Añade nuevos grupos o edita los nombres de los que ya existen.</p>
-        <div class="voice-row mt-1">
-          <input type="text" id="nuevo-grupo-nombre" placeholder="Nombre del nuevo grupo (ej. Antebrazo, Cuello)..." />
-          <button class="btn-pill" onclick="anadirGrupoMuscular()">+ Añadir</button>
-        </div>
-        <div id="grupos-lista" class="list-stack mt-1"></div>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         PESTALLA 2C: ENTRENAMIENTO EN VIVO
+         PESTALLA 2E: ENTRENAMIENTO EN VIVO DE RUTINA
          ========================================== -->
     <section id="view-entreno-vivo" class="view">
       <div class="live-topbar">
@@ -384,7 +542,7 @@
       </div>
 
       <div id="rest-timer-bar" class="rest-bar" style="display:none;">
-        <span id="rest-bar-label">⏳ Temporizador: <strong>00:60</strong></span>
+        <span id="rest-bar-label">⏳ Temporizador: <strong>01:00</strong></span>
         <div class="rest-controls">
           <button onclick="ajustarTimerDescanso(15)">+15s</button>
           <button onclick="detenerTimerDescanso()">✕</button>
@@ -395,13 +553,13 @@
 
       <div class="live-footer-bar">
         <button class="btn-todos" onclick="marcarTodosVivos()">☑️<small>TODOS</small></button>
-        <button class="btn-primary-full" onclick="registrarSiguienteSerie()">REGISTRAR LA SIGUIENTE SERIE</button>
+        <button class="btn-primary-full" onclick="registrarSiguienteSerie()">SIGUIENTE SERIE</button>
         <button class="btn-finish" onclick="finalizarEntrenoVivo()">✔ FIN</button>
       </div>
     </section>
 
     <!-- ==========================================
-         PESTALLA 2D: DISCIPLINAS, YOGA FACIAL Y VÍDEOS
+         PESTALLA 2F: DISCIPLINAS, YOGA FACIAL Y VÍDEOS
          ========================================== -->
     <section id="view-disciplina" class="view">
       <div class="routine-blue-header">
@@ -472,21 +630,20 @@
           </div>
         </div>
 
-        <!-- Registro Universal con Búsqueda Coincidente -->
+        <!-- Registro Universal -->
         <div class="card">
           <h3>Registrar Sesión</h3>
           <div class="form-grid">
             <input type="text" id="ej-nombre" list="datalist-ejercicios" oninput="autocompletarEjercicioPorNombre(this.value)" placeholder="Escribe palabras coincidentes o nombre..." />
             <datalist id="datalist-ejercicios"></datalist>
             <select id="ej-modo">
-              <option value="bilateral">Bilateral</option>
-              <option value="unilateral">Por Lado (Izq / Der)</option>
-              <option value="tiempo">Por Tiempo (seg / min)</option>
+              <option value="repeticiones">Por Repeticiones</option>
+              <option value="tiempo">Por Tiempo (seg)</option>
             </select>
             <input type="number" id="ej-series" placeholder="Series / Rondas" value="3" />
             <input type="number" id="ej-reps" placeholder="Reps o Segundos" value="60" />
             <input type="number" id="ej-peso" placeholder="Peso Kg (0 si corporal)" value="0" />
-            <input type="number" id="ej-minutos" placeholder="Duración total (min)" value="15" />
+            <input type="number" id="ej-minutos" placeholder="Minutos totales" value="15" />
             <select id="ej-musculo"></select>
             <select id="ej-valoracion">
               <option value="5">⭐⭐⭐⭐⭐ Excelente</option>
@@ -501,7 +658,7 @@
           </div>
           <button class="btn-primary-full" onclick="guardarSesionDisciplina()">GUARDAR EN HISTORIAL</button>
 
-          <h3 class="mt-2">Últimos Registros (Pulsa 🗑 para borrar)</h3>
+          <h3 class="mt-2">Últimos Registros</h3>
           <div id="disc-historial" class="list-stack"></div>
         </div>
       </div>
@@ -539,7 +696,7 @@
     </section>
 
     <!-- ==========================================
-         PESTALLA 3: RESPIRACIÓN, WIM HOF Y APNEA
+         PESTALLA 3: RESPIRACIÓN (DOBLE RELOJ), WIM HOF Y APNEA
          ========================================== -->
     <section id="view-respiracion" class="view">
       <div class="segmented-control dark-seg mb-1">
@@ -550,10 +707,10 @@
 
       <div id="mente-respirar">
         <div class="breathe-grid">
-          <div class="pastel-card pastel-green" onclick="configurarResp(4,0,4,0,'Respiración Equitativa (4-4)')">
+          <div class="pastel-card pastel-green" onclick="configurarResp(5,0,6,0,'Cadencia Calma (5-0-6-0)')">
             <div class="pastel-symbol">=</div>
-            <strong>Equitativa</strong>
-            <small>4s In · 4s Out · Calma</small>
+            <strong>Cadencia 5-6</strong>
+            <small>5s In · 0s Vacío · 6s Out</small>
           </div>
           <div class="pastel-card pastel-blue" onclick="configurarResp(4,4,4,4,'Respiración Cuadrada (4-4-4-4)')">
             <div class="pastel-symbol">□</div>
@@ -567,23 +724,28 @@
           </div>
           <div class="pastel-card pastel-rose" onclick="configurarResp(4,0,8,0,'Cadencia Vagal (4s In / 8s Out)')">
             <div class="pastel-symbol">🌿</div>
-            <strong>Cadencia Lenta</strong>
-            <small>4s In · 8s Out · Vago</small>
+            <strong>Cadencia Vagal</strong>
+            <small>4s In · 8s Out · Calma</small>
           </div>
         </div>
 
         <div class="card">
+          <div class="flex-between mb-1">
+            <span class="muted" style="font-weight:700;">Configura segundos (0 = salta fase)</span>
+            <span id="breath-total-pill" class="badge-blue">⏱ Total: 00:00</span>
+          </div>
+
           <div class="resp-config">
-            <label>Inspirar<input type="number" id="r-in" value="4" min="1" /></label>
-            <label>Mantener<input type="number" id="r-hold1" value="4" min="0" /></label>
-            <label>Espirar<input type="number" id="r-out" value="4" min="1" /></label>
-            <label>Vacío<input type="number" id="r-hold2" value="4" min="0" /></label>
+            <label>Inspirar<input type="number" id="r-in" value="5" min="1" onchange="dibujarGraficoLinea(0)" /></label>
+            <label>Mantener<input type="number" id="r-hold1" value="0" min="0" onchange="dibujarGraficoLinea(0)" /></label>
+            <label>Espirar<input type="number" id="r-out" value="6" min="1" onchange="dibujarGraficoLinea(0)" /></label>
+            <label>Vacío<input type="number" id="r-hold2" value="0" min="0" onchange="dibujarGraficoLinea(0)" /></label>
           </div>
 
           <div class="canvas-wrapper">
-            <canvas id="breath-canvas" width="600" height="190"></canvas>
+            <canvas id="breath-canvas" width="600" height="185"></canvas>
             <div id="breath-phase-label" class="phase-badge">Pulsa Comenzar para seguir la línea</div>
-            <div id="breath-timer-big" class="timer-big">00:00</div>
+            <div id="breath-timer-big" class="timer-big">0 <span class="timer-sub">/ 5 s</span></div>
           </div>
 
           <div class="btn-row-2 mt-1">
@@ -642,7 +804,7 @@
     </section>
 
     <!-- ==========================================
-         PESTALLA 4: AGENDA, HECHO EN EL DÍA, DIARIO Y LIBROS
+         PESTALLA 4: AGENDA, CONTADOR DIARIO (HECHO HOY), DIARIO Y LIBROS
          ========================================== -->
     <section id="view-diario" class="view">
       <div class="segmented-control dark-seg mb-1">
@@ -669,7 +831,7 @@
         <div class="card">
           <div class="flex-between mb-1">
             <h3>Eventos y Tareas · <span id="ag-fecha-label" style="color:var(--primary);"></span></h3>
-            <button class="btn-ghost-sm" onclick="mostrarSubDiario('hecho')">Ver todo lo hecho este día →</button>
+            <button class="btn-ghost-sm" onclick="mostrarSubDiario('hecho')">Ver contador del día →</button>
           </div>
           <div class="form-grid">
             <input type="text" id="ag-texto" placeholder="Añadir cita, tarea, entreno planificado..." />
@@ -691,13 +853,20 @@
         </div>
       </div>
 
-      <!-- SUBPESTAÑA 2: RESUMEN DE TODO LO HECHO O MARCADO EN EL DÍA -->
+      <!-- SUBPESTAÑA 2: CONTADOR DE EJERCICIO DIARIO + REGISTRO COMPLETO -->
       <div id="panel-hecho" class="card" style="display:none;">
         <div class="flex-between mb-1">
-          <h3>✅ Registro Completo del Día</h3>
+          <h3 style="margin:0;">✅ Contador y Registro del Día</h3>
           <input type="date" id="hecho-fecha-picker" style="width:auto;" onchange="seleccionarDiaAgenda(this.value)" />
         </div>
-        <p class="muted">Reúne todas tus sesiones, ejercicios sueltos realizados, respiraciones, tareas marcadas y diario de este día. Puedes borrar cualquier asiento.</p>
+
+        <div class="kpi-row mb-1" id="diario-contador-kpis"></div>
+
+        <div class="flex-between mb-1">
+          <span class="muted">Pulsa 🗑 en cualquier asiento si se anotó por error</span>
+          <button class="btn-ghost-sm" style="color:#dc2626;" onclick="borrarEjerciciosDelDia()">🗑 Vaciar día</button>
+        </div>
+
         <div id="resumen-dia-completo" class="list-stack mt-1"></div>
       </div>
 
@@ -749,14 +918,16 @@
     </section>
 
     <!-- ==========================================
-         PESTALLA 5: INFORME VISUAL, MAPA MUSCULAR Y BACKUP
+         PESTALLA 5: INFORME VISUAL, TIEMPOS, MAPA MUSCULAR Y BACKUP
          ========================================== -->
     <section id="view-informe" class="view">
       <h2>Informe Global 📊</h2>
 
       <div class="card">
+        <h3>⏱ Tiempo Acumulado de Entrenamiento</h3>
+        <div class="kpi-row mb-1" id="inf-tiempos-resumen"></div>
         <div class="kpi-row" id="inf-kpis"></div>
-        <h4 class="mt-1">Entrenamientos últimos 7 días</h4>
+        <h4 class="mt-1">Actividad últimos 7 días</h4>
         <div class="week-strip" id="inf-week-strip"></div>
         <div class="bar-chart" id="inf-bar-chart"></div>
       </div>
@@ -838,43 +1009,31 @@
     <button class="nav-item" id="nav-informe" onclick="navegar('informe')"><span>📊</span><small>Informe</small></button>
   </nav>
 
-  <!-- MODAL 1: REALIZAR UN EJERCICIO SUELTO AL PULSAR EN ÉL -->
-  <div id="modal-realizar-ejercicio" class="modal" style="display:none;">
-    <div class="modal-content modal-lg">
-      <div class="flex-between mb-1">
-        <h3 id="real-ej-titulo" style="margin:0;">Ejercicio</h3>
-        <button class="btn-ghost-sm" onclick="document.getElementById('modal-realizar-ejercicio').style.display='none'">✕</button>
-      </div>
-      <div id="real-ej-meta" class="muted mb-1"></div>
-      <div id="real-ej-imagenes" class="ej-photos-grid mb-1"></div>
-      <p id="real-ej-notas-tecnicas" class="muted" style="background:var(--surface-soft); padding:0.65rem; border-radius:10px;"></p>
-
-      <div class="form-grid-3 mt-1">
-        <label>Series<input type="number" id="real-series" value="3" min="1" /></label>
-        <label id="real-reps-label">Reps / Seg<input type="number" id="real-reps" value="10" min="1" /></label>
-        <label>Peso (Kg)<input type="number" id="real-peso" value="0" min="0" /></label>
-      </div>
-      <div class="form-grid mt-1">
-        <label>Duración (min)<input type="number" id="real-min" value="5" min="1" /></label>
-        <label>Notas de hoy<input type="text" id="real-nota-hoy" placeholder="Sensaciones..." /></label>
-      </div>
-
-      <div class="btn-row-2 mt-1">
-        <button class="btn-primary-full" onclick="confirmarEjercicioRealizado()">✔ MARCAR COMO REALIZADO</button>
-        <button class="btn-outline-full" onclick="abrirModalEjercicioDesdeRealizar()">✎ Editar ficha</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 2: CREAR / EDITAR EJERCICIO DEL CATÁLOGO (CON 2 IMÁGENES) -->
+  <!-- MODAL 1: CREAR / EDITAR EJERCICIO (CON MÚSCULO PRINCIPAL, EQUIPO, TOGGLE POR LADO, 2 FOTOS + ROTAR Y GUÍA) -->
   <div id="modal-ejercicio-cat" class="modal" style="display:none;">
-    <div class="modal-content modal-lg" style="max-height:88vh; overflow-y:auto;">
-      <h3 id="cat-modal-title">Nuevo Ejercicio</h3>
+    <div class="modal-content modal-lg" style="max-height:90vh; overflow-y:auto;">
+      <div class="flex-between mb-1">
+        <h3 id="cat-modal-title" style="margin:0;">Nuevo Ejercicio</h3>
+        <button class="btn-ghost-sm" onclick="document.getElementById('modal-ejercicio-cat').style.display='none'">✕</button>
+      </div>
       <input type="hidden" id="cat-edit-id" />
+
       <label>Nombre del ejercicio</label>
-      <input type="text" id="cat-ej-nombre" placeholder="Ej. Press militar con mancuernas" />
+      <input type="text" id="cat-ej-nombre" placeholder="Ej. Extensión de tríceps en polea" />
 
       <div class="form-grid">
+        <div>
+          <label>Grupo Muscular</label>
+          <select id="cat-ej-musculo"></select>
+        </div>
+        <div>
+          <label>Músculo Principal a trabajar</label>
+          <input type="text" id="cat-ej-principal" placeholder="Ej. Tríceps braquial, Glúteo medio..." />
+        </div>
+        <div>
+          <label>Equipo</label>
+          <input type="text" id="cat-ej-equipo" placeholder="Ej. Peso corporal, Mancuernas, Barra..." />
+        </div>
         <div>
           <label>Disciplina</label>
           <select id="cat-ej-disc">
@@ -888,44 +1047,86 @@
           </select>
         </div>
         <div>
-          <label>Grupo Muscular / Zona</label>
-          <select id="cat-ej-musculo"></select>
-        </div>
-        <div>
-          <label>Tipo de ejecución</label>
+          <label>Medición</label>
           <select id="cat-ej-modo">
-            <option value="bilateral">Bilateral (Series x Reps x Kg)</option>
-            <option value="unilateral">Por Lado (Izq / Der)</option>
-            <option value="tiempo">Por Tiempo (Segundos / Minutos)</option>
+            <option value="repeticiones">Por Repeticiones y Peso</option>
+            <option value="tiempo">Por Tiempo (Minutos / Segundos)</option>
           </select>
         </div>
       </div>
 
-      <!-- DOS IMÁGENES POR EJERCICIO -->
+      <!-- INTERRUPTOR DESLIZANTE POR LADO -->
+      <div class="switch-card mt-1">
+        <label class="switch-row" style="margin:0;">
+          <div>
+            <strong style="color:var(--text); font-size:0.9rem;">Por lado (Izquierda / Derecha)</strong>
+            <div class="muted" style="font-size:0.75rem;">Duplica automáticamente series en Izq y Der</div>
+          </div>
+          <span class="toggle-switch">
+            <input type="checkbox" id="cat-ej-porlado" />
+            <span class="toggle-slider"></span>
+          </span>
+        </label>
+      </div>
+
+      <!-- DOS IMÁGENES POR EJERCICIO CON ROTACIÓN -->
       <div class="form-grid mt-1">
         <div class="photo-upload-box">
-          <label>Imagen 1 (Inicio / Posición)</label>
-          <input type="file" accept="image/*" onchange="cargarImagenEjercicio(event, 1)" />
-          <input type="text" id="cat-ej-img1" placeholder="O pega URL / ruta local..." oninput="actualizarPreviewImgs()" class="mt-1" />
+          <div class="flex-between">
+            <label style="margin:0;">Imagen 1 (o GIF)</label>
+            <button type="button" class="btn-ghost-sm" onclick="rotarImagenEditor(1)" title="Girar 90 grados">↻ Girar</button>
+          </div>
+          <input type="file" accept="image/*" onchange="cargarImagenEjercicio(event, 1)" class="mt-1" />
+          <input type="text" id="cat-ej-img1" placeholder="O pega URL de imagen / GIF..." oninput="actualizarPreviewImgs()" class="mt-1" />
           <img id="prev-img-1" class="img-preview-thumb" style="display:none;" />
         </div>
         <div class="photo-upload-box">
-          <label>Imagen 2 (Final / Ejecución)</label>
-          <input type="file" accept="image/*" onchange="cargarImagenEjercicio(event, 2)" />
-          <input type="text" id="cat-ej-img2" placeholder="O pega URL / ruta local..." oninput="actualizarPreviewImgs()" class="mt-1" />
+          <div class="flex-between">
+            <label style="margin:0;">Imagen 2 (Final)</label>
+            <button type="button" class="btn-ghost-sm" onclick="rotarImagenEditor(2)" title="Girar 90 grados">↻ Girar</button>
+          </div>
+          <input type="file" accept="image/*" onchange="cargarImagenEjercicio(event, 2)" class="mt-1" />
+          <input type="text" id="cat-ej-img2" placeholder="O pega URL de imagen..." oninput="actualizarPreviewImgs()" class="mt-1" />
           <img id="prev-img-2" class="img-preview-thumb" style="display:none;" />
         </div>
       </div>
 
-      <label>Notas técnicas / Ejecución</label>
+      <label>Preparación</label>
+      <textarea id="cat-ej-prep" rows="2" placeholder="Posición inicial del cuerpo..."></textarea>
+
+      <label>Ejecución (un paso por línea)</label>
+      <textarea id="cat-ej-ejec" rows="3" placeholder="1. Paso uno...&#10;2. Paso dos..."></textarea>
+
+      <label>Consejos clave (un consejo por línea)</label>
+      <textarea id="cat-ej-cons" rows="3" placeholder="No tenses el cuello...&#10;Exhala al subir..."></textarea>
+
+      <label>Nota personal</label>
       <div class="voice-row">
-        <input type="text" id="cat-ej-notas" placeholder="Consejos de postura, respiración..." />
+        <input type="text" id="cat-ej-notas" placeholder="Ajuste de asiento, sensaciones..." />
         <button class="btn-mic" onclick="dictarPorVoz('cat-ej-notas')">🎤</button>
       </div>
+
       <div class="btn-row-2 mt-1">
         <button class="btn-primary-full" onclick="guardarEjercicioCatalogo()">GUARDAR EJERCICIO</button>
         <button class="btn-outline-full" onclick="document.getElementById('modal-ejercicio-cat').style.display='none'">CANCELAR</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: IMPORTADOR DE BIBLIOTECA OPEN-SOURCE (GIFS EN ESPAÑOL + PACK LOCAL) -->
+  <div id="modal-biblio-online" class="modal" style="display:none;">
+    <div class="modal-content modal-lg" style="max-height:88vh; display:flex; flex-direction:column;">
+      <div class="flex-between mb-1">
+        <h3 style="margin:0;">🌐 Biblioteca Abierta de GIFs (ES)</h3>
+        <button class="btn-ghost-sm" onclick="document.getElementById('modal-biblio-online').style.display='none'">✕</button>
+      </div>
+      <p class="muted" style="margin:0 0 0.6rem;">Busca en +1.300 ejercicios con GIF animado (ExerciseGymGifsDB) e impórtalos con 1 clic.</p>
+      <div class="voice-row" style="margin-bottom:0.6rem;">
+        <input type="text" id="bib-online-buscar" placeholder="Ej. triceps, pecho, sentadilla, espalda..." oninput="filtrarBiblioOnline()" />
+        <button class="btn-ghost-sm" onclick="cargarBiblioOnline(true)">🔄</button>
+      </div>
+      <div id="bib-online-estado" class="muted mb-1"></div>
+      <div id="bib-online-lista" class="list-stack" style="overflow-y:auto; flex:1; max-height:52vh;"></div>
     </div>
   </div>
 
@@ -950,13 +1151,13 @@
     </div>
   </div>
 
-  <!-- MODAL 4: EDITOR DE RUTINAS (CON BÚSQUEDA POR PALABRAS COINCIDENTES) -->
+  <!-- MODAL 4: EDITOR DE RUTINAS -->
   <div id="modal-rutina-editor" class="modal" style="display:none;">
     <div class="modal-content modal-lg">
       <h3 id="ed-rut-titulo-modal">Editar Rutina</h3>
       <input type="text" id="ed-rut-nombre" placeholder="Nombre de la rutina (ej. Gemini A)" />
       <div class="mt-1">
-        <input type="text" id="ed-buscar-coincidente" placeholder="🔍 Escribe palabras del ejercicio para añadirlo..." oninput="filtrarPickerRutina()" />
+        <input type="text" id="ed-buscar-coincidente" placeholder="🔍 Escribe nombre o músculo (ej. tríceps) para añadir..." oninput="filtrarPickerRutina()" />
         <div id="ed-coincidencias-box" class="coincidencias-list"></div>
       </div>
       <div id="ed-rut-ejercicios" class="list-stack mt-1" style="max-height:38vh; overflow-y:auto;"></div>

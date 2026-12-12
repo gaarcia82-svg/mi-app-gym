@@ -9,8 +9,21 @@ let liveSeconds = 0;
 let restTimerInt = null;
 let restSeconds = 0;
 
+// Catálogo, Ficha y Ejercicio Suelto en Vivo
+let filtroGrupoActivo = 'Todos';
 let ejercicioSeleccionadoId = null;
+let soloVivo = null;
+let soloClockInt = null;
+let soloSeconds = 0;
+let soloCdInt = null;
+let soloCdRestante = 45;
+let soloCdCorriendo = false;
 
+// Biblioteca Open-Source en caché de sesión
+let biblioOnlineCache = [];
+let biblioOnlineCargada = false;
+
+// Disciplinas, Facial, Intervalos, Respiración, Wim Hof, Apnea
 let disciplinaActual = '';
 let tipoDisciplinaActual = 'general';
 
@@ -28,6 +41,8 @@ let qtRound = 1;
 let breathRunning = false;
 let breathRaf = null;
 let breathStartTs = 0;
+let lastBreathPhaseKey = '';
+let breathLastSecElapsed = 0;
 
 let whEstado = 'idle';
 let whCount = 0;
@@ -41,7 +56,6 @@ let apneaGanas = [];
 
 let fechaAgendaSel = hoyISO();
 let mesAgendaVista = new Date();
-
 let audioCtx = null;
 
 function beep(freq = 520, dur = 0.14) {
@@ -64,6 +78,13 @@ function beep(freq = 520, dur = 0.14) {
 function fmtMMSS(sec) {
   const s = Math.max(0, Math.floor(sec));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function fmtHorasMin(minutos) {
+  const m = Math.max(0, Math.round(minutos || 0));
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return h > 0 ? `${h}h ${rem}m` : `${rem} min`;
 }
 
 function parseTiempoASeg(str) {
@@ -94,15 +115,6 @@ function toggleTema() {
 function poblarSelectoresGrupos() {
   const db = cargarDB();
   const grupos = db.gruposMusculares || DEFAULT_GRUPOS;
-
-  const filtro = document.getElementById('cat-filtro-musculo');
-  if (filtro) {
-    const valAnt = filtro.value;
-    filtro.innerHTML = `<option value="">Todos los grupos / zonas</option>` +
-      grupos.map(g => `<option value="${g}">${g}</option>`).join('');
-    filtro.value = valAnt;
-  }
-
   ['cat-ej-musculo', 'ej-musculo'].forEach(id => {
     const sel = document.getElementById(id);
     if (sel) {
@@ -118,6 +130,7 @@ function refrescarVistaActual() {
   if (vistaActual === 'inicio') renderInicio();
   if (vistaActual === 'rutina-detalle') abrirRutinaDetalle(rutinaActivaId);
   if (vistaActual === 'catalogo-ejercicios') { renderCatalogoEjercicios(); renderGruposMusculares(); }
+  if (vistaActual === 'ejercicio-detalle' && ejercicioSeleccionadoId) abrirDetalleEjercicio(ejercicioSeleccionadoId);
   if (vistaActual === 'diario') { renderCalendarioAgenda(); renderAgenda(); renderResumenDiaCompleto(); renderDiario(); renderBiblioteca(); }
   if (vistaActual === 'informe') renderInforme();
 }
@@ -130,7 +143,8 @@ function navegar(vista) {
   if (target) target.classList.add('active');
 
   document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-  const navBtn = document.getElementById(`nav-${vista}`);
+  const navKey = (vista === 'ejercicio-detalle' || vista === 'ejercicio-vivo') ? 'catalogo-ejercicios' : vista;
+  const navBtn = document.getElementById(`nav-${navKey}`);
   if (navBtn) navBtn.classList.add('active');
 
   if (vista === 'inicio') renderInicio();
@@ -142,31 +156,69 @@ function navegar(vista) {
 
 function renderInicio() {
   const db = cargarDB();
-  const totalMin = db.sesiones.reduce((a, s) => a + (Number(s.minutos) || 0), 0);
-  const totalVol = db.sesiones.reduce((a, s) => a + (Number(s.volumen) || 0), 0);
+  const hoy = hoyISO();
+  const sesHoy = db.sesiones.filter(s => s.fecha === hoy);
+  const minHoy = sesHoy.reduce((a, s) => a + (Number(s.minutos) || 0), 0);
+  const volHoy = sesHoy.reduce((a, s) => a + (Number(s.volumen) || 0), 0);
+  const seriesHoy = sesHoy.reduce((a, s) => a + (Number(s.seriesTotal) || (Array.isArray(s.seriesDetalle) ? s.seriesDetalle.length : 1)), 0);
+
   document.getElementById('hero-stats').innerHTML = `
-    <div><strong>${db.sesiones.length}</strong><span>Asientos</span></div>
-    <div><strong>${totalMin} min</strong><span>Tiempo</span></div>
-    <div><strong>${totalVol > 1000 ? (totalVol / 1000).toFixed(1) + 'K' : Math.round(totalVol)} kg</strong><span>Volumen</span></div>
+    <div><strong>${sesHoy.length}</strong><span>Ejerc. Hoy</span></div>
+    <div><strong>${seriesHoy}</strong><span>Series Hoy</span></div>
+    <div><strong>${minHoy}m</strong><span>Tiempo Hoy</span></div>
+    <div><strong>${volHoy > 1000 ? (volHoy / 1000).toFixed(1) + 'K' : Math.round(volHoy)}</strong><span>Kg Hoy</span></div>
   `;
 }
 
 // ==========================================
-// CATÁLOGO DE EJERCICIOS (2 FOTOS, REALIZAR SUELTO, GRUPOS EDITABLES)
+// PANTALLA EJERCICIOS (DISEÑO TARJETAS, LUPA, FILTRO, GRUPOS)
 // ==========================================
 function abrirCatalogoEjercicios() {
   poblarSelectoresGrupos();
   navegar('catalogo-ejercicios');
-  cambiarSubtabCatalogo('ej');
   renderCatalogoEjercicios();
   renderGruposMusculares();
 }
 
-function cambiarSubtabCatalogo(tab) {
-  document.getElementById('cat-panel-ej').style.display = tab === 'ej' ? 'block' : 'none';
-  document.getElementById('cat-panel-grupos').style.display = tab === 'grupos' ? 'block' : 'none';
-  document.getElementById('cat-tab-ej').classList.toggle('active', tab === 'ej');
-  document.getElementById('cat-tab-grupos').classList.toggle('active', tab === 'grupos');
+function toggleBuscadorEjercicios() {
+  const bar = document.getElementById('cat-search-bar');
+  const visible = bar.style.display === 'flex';
+  bar.style.display = visible ? 'none' : 'flex';
+  if (!visible) document.getElementById('cat-buscar').focus();
+  else limpiarBuscadorEjercicios();
+}
+
+function limpiarBuscadorEjercicios() {
+  document.getElementById('cat-buscar').value = '';
+  renderCatalogoEjercicios();
+}
+
+function togglePanelFiltroGrupos() {
+  const p = document.getElementById('cat-chips-panel');
+  p.style.display = p.style.display === 'block' ? 'none' : 'block';
+  document.getElementById('cat-panel-grupos').style.display = 'none';
+  renderChipsFiltroGrupos();
+}
+
+function togglePanelGestionGrupos() {
+  const p = document.getElementById('cat-panel-grupos');
+  p.style.display = p.style.display === 'block' ? 'none' : 'block';
+  document.getElementById('cat-chips-panel').style.display = 'none';
+  renderGruposMusculares();
+}
+
+function renderChipsFiltroGrupos() {
+  const db = cargarDB();
+  const grupos = ['Todos', ...(db.gruposMusculares || DEFAULT_GRUPOS)];
+  document.getElementById('cat-chips-list').innerHTML = grupos.map(g => `
+    <button type="button" class="chip-filter ${filtroGrupoActivo === g ? 'active' : ''}" onclick="seleccionarFiltroGrupo('${g.replace(/'/g, "\\'")}')">${g}</button>
+  `).join('');
+}
+
+function seleccionarFiltroGrupo(g) {
+  filtroGrupoActivo = g;
+  document.getElementById('cat-chips-panel').style.display = 'none';
+  renderCatalogoEjercicios();
 }
 
 function renderGruposMusculares() {
@@ -176,7 +228,7 @@ function renderGruposMusculares() {
     <div class="item-row">
       <strong>${g}</strong>
       <div style="display:flex; gap:0.35rem;">
-        <button class="btn-ghost-sm" onclick="editarGrupoMuscular(${idx})">✎ Renombrar</button>
+        <button class="btn-ghost-sm" onclick="editarGrupoMuscular(${idx})">✎</button>
         <button class="btn-ghost-sm" onclick="eliminarGrupoMuscular(${idx})">🗑</button>
       </div>
     </div>`).join('');
@@ -204,9 +256,9 @@ function editarGrupoMuscular(idx) {
   if (!nuevo || !nuevo.trim() || nuevo.trim() === actual) return;
   const limpio = nuevo.trim();
   db.gruposMusculares[idx] = limpio;
-  // Actualizar ejercicios y rutinas que usaban el nombre anterior
   db.catalogoEjercicios.forEach(e => { if (e.musculo === actual) e.musculo = limpio; });
   db.rutinas.forEach(r => r.ejercicios.forEach(e => { if (e.musculo === actual) e.musculo = limpio; }));
+  if (filtroGrupoActivo === actual) filtroGrupoActivo = limpio;
   guardarDB(db);
   poblarSelectoresGrupos();
   renderGruposMusculares();
@@ -217,138 +269,564 @@ function eliminarGrupoMuscular(idx) {
   const db = cargarDB();
   if (db.gruposMusculares.length <= 1) return alert('Debe quedar al menos un grupo.');
   if (!confirm(`¿Eliminar el grupo "${db.gruposMusculares[idx]}"?`)) return;
+  if (filtroGrupoActivo === db.gruposMusculares[idx]) filtroGrupoActivo = 'Todos';
   db.gruposMusculares.splice(idx, 1);
   guardarDB(db);
   poblarSelectoresGrupos();
   renderGruposMusculares();
+  renderCatalogoEjercicios();
+}
+
+function construirTarjetaEjercicioHTML(e) {
+  const thumb = e.img1
+    ? `<img src="${e.img1}" alt="${e.nombre}" loading="lazy" />`
+    : obtenerIniciales(e.nombre);
+  const sub = [e.musculoPrincipal, e.musculo !== e.musculoPrincipal ? e.musculo : ''].filter(Boolean).join(' · ');
+  const badges = (e.porLado ? ' · Izq/Der' : '') + (e.modo === 'tiempo' ? ' · ⏱' : '');
+  return `
+    <div class="ej-card-clean" onclick="abrirDetalleEjercicio('${e.id}')">
+      <div class="ej-thumb-sq">${thumb}</div>
+      <div class="ej-card-info">
+        <div class="ej-card-title">${e.nombre}</div>
+        <div class="ej-card-sub">${sub || e.disciplina}${badges}</div>
+      </div>
+    </div>`;
 }
 
 function renderCatalogoEjercicios() {
   const db = cargarDB();
   const q = document.getElementById('cat-buscar')?.value || '';
-  const musc = document.getElementById('cat-filtro-musculo')?.value || '';
 
-  const filtrados = db.catalogoEjercicios.filter(e =>
-    coincideBusqueda(`${e.nombre} ${e.disciplina || ''} ${e.musculo || ''} ${e.notas || ''}`, q) &&
-    (!musc || e.musculo === musc)
-  );
+  const filtrados = db.catalogoEjercicios.filter(e => {
+    const textoTotal = `${e.nombre} ${e.musculo || ''} ${e.musculoPrincipal || ''} ${e.equipo || ''} ${e.disciplina || ''} ${e.notas || ''}`;
+    const okBusca = coincideBusqueda(textoTotal, q);
+    const okGrupo = filtroGrupoActivo === 'Todos' || normalizarTexto(e.musculo) === normalizarTexto(filtroGrupoActivo) || coincideBusqueda(e.musculoPrincipal, filtroGrupoActivo);
+    return okBusca && okGrupo;
+  });
 
-  document.getElementById('catalogo-lista').innerHTML = filtrados.length
-    ? filtrados.map(e => `
-      <div class="item-row">
-        <div onclick="abrirModalRealizarEjercicio('${e.id}')" style="cursor:pointer; flex:1; display:flex; align-items:center; gap:0.65rem;">
-          ${(e.img1 || e.img2) ? `
-            <div class="ej-thumb-pair">
-              ${e.img1 ? `<img src="${e.img1}" alt="img1" />` : ''}
-              ${e.img2 ? `<img src="${e.img2}" alt="img2" />` : ''}
-            </div>` : ''}
-          <div>
-            <strong>${e.nombre}</strong>
-            <div class="muted">${e.disciplina} · ${e.musculo} · ${e.modo}</div>
-            <small style="color:var(--primary); font-weight:600;">▶ Pulsa para realizar</small>
-          </div>
-        </div>
-        <div style="display:flex; gap:0.35rem;">
-          <button class="btn-ghost-sm" onclick="abrirModalEjercicio('${e.id}')">✎</button>
-          <button class="btn-ghost-sm" onclick="eliminarEjercicioCatalogo('${e.id}')">🗑</button>
-        </div>
-      </div>`).join('')
-    : '<p class="muted">No hay ejercicios coincidentes. Pulsa "+ Nuevo Ejercicio" arriba para añadirlo.</p>';
-}
+  document.getElementById('cat-filtro-texto').textContent = `${filtroGrupoActivo} (${filtrados.length})`;
 
-// --- REALIZAR EJERCICIO SUELTO AL PULSAR EN ÉL ---
-function abrirModalRealizarEjercicio(id) {
-  const db = cargarDB();
-  const ej = db.catalogoEjercicios.find(x => x.id === id);
-  if (!ej) return;
-  ejercicioSeleccionadoId = id;
+  // Recientes: los últimos 4 ejercicios realizados que estén en filtrados
+  const nombresRecientes = [];
+  db.sesiones.forEach(s => {
+    const idBusq = s.ejercicioId;
+    const ej = filtrados.find(x => (idBusq && x.id === idBusq) || normalizarTexto(x.nombre) === normalizarTexto(s.nombre));
+    if (ej && !nombresRecientes.some(r => r.id === ej.id) && nombresRecientes.length < 4) {
+      nombresRecientes.push(ej);
+    }
+  });
 
-  document.getElementById('real-ej-titulo').textContent = ej.nombre;
-  document.getElementById('real-ej-meta').textContent = `${ej.disciplina} · ${ej.musculo} · Modo: ${ej.modo}`;
-  document.getElementById('real-ej-notas-tecnicas').textContent = ej.notas || 'Sin notas técnicas adicionales.';
-  document.getElementById('real-ej-notas-tecnicas').style.display = ej.notas ? 'block' : 'none';
-
-  const imgsBox = document.getElementById('real-ej-imagenes');
-  if (ej.img1 || ej.img2) {
-    imgsBox.style.display = 'grid';
-    imgsBox.innerHTML = `
-      ${ej.img1 ? `<img src="${ej.img1}" alt="Imagen 1" />` : ''}
-      ${ej.img2 ? `<img src="${ej.img2}" alt="Imagen 2" />` : ''}
-    `;
+  const recWrap = document.getElementById('catalogo-recientes-wrap');
+  if (nombresRecientes.length > 0 && !q) {
+    recWrap.style.display = 'block';
+    document.getElementById('catalogo-recientes').innerHTML = nombresRecientes.map(construirTarjetaEjercicioHTML).join('');
   } else {
-    imgsBox.style.display = 'none';
-    imgsBox.innerHTML = '';
+    recWrap.style.display = 'none';
   }
 
-  document.getElementById('real-reps-label').firstChild.textContent = ej.modo === 'tiempo' ? 'Segundos' : 'Repeticiones';
-  document.getElementById('real-reps').value = ej.modo === 'tiempo' ? 45 : 10;
-  document.getElementById('real-series').value = 3;
-  document.getElementById('real-peso').value = 0;
-  document.getElementById('real-min').value = 5;
-  document.getElementById('real-nota-hoy').value = '';
+  document.getElementById('catalogo-todos-label').textContent = q
+    ? `RESULTADOS PARA "${q.toUpperCase()}" (${filtrados.length})`
+    : (filtroGrupoActivo === 'Todos' ? `TODOS (${filtrados.length})` : `${filtroGrupoActivo.toUpperCase()} (${filtrados.length})`);
 
-  document.getElementById('modal-realizar-ejercicio').style.display = 'flex';
+  document.getElementById('catalogo-lista').innerHTML = filtrados.length
+    ? filtrados.map(construirTarjetaEjercicioHTML).join('')
+    : `<div class="empty-state-center"><h3>Sin coincidencias</h3><p>No hay ejercicios con ese criterio. Pulsa <strong>+</strong> o busca en <strong>🌐 Biblioteca GIFs</strong>.</p></div>`;
 }
 
-function abrirModalEjercicioDesdeRealizar() {
-  document.getElementById('modal-realizar-ejercicio').style.display = 'none';
-  if (ejercicioSeleccionadoId) abrirModalEjercicio(ejercicioSeleccionadoId);
+// ==========================================
+// FICHA DETALLE DE EJERCICIO (INSTRUCCIONES + REGISTROS / PR / PROGRESIÓN)
+// ==========================================
+function abrirDetalleEjercicio(id) {
+  const db = cargarDB();
+  const ej = db.catalogoEjercicios.find(x => x.id === id);
+  if (!ej) return abrirCatalogoEjercicios();
+  ejercicioSeleccionadoId = id;
+
+  // Media box (1 o 2 imágenes o iniciales grandes)
+  const mediaBox = document.getElementById('det-media-box');
+  if (ej.img1 && ej.img2) {
+    mediaBox.className = 'det-media-frame two-imgs';
+    mediaBox.innerHTML = `<img src="${ej.img1}" alt="Inicio" /><img src="${ej.img2}" alt="Ejecución" />`;
+  } else if (ej.img1 || ej.img2) {
+    mediaBox.className = 'det-media-frame';
+    mediaBox.innerHTML = `<img src="${ej.img1 || ej.img2}" alt="${ej.nombre}" />`;
+  } else {
+    mediaBox.className = 'det-media-frame';
+    mediaBox.innerHTML = `<div style="text-align:center; padding:1rem;"><div style="font-size:2.6rem; font-weight:900; color:var(--primary);">${obtenerIniciales(ej.nombre)}</div><small class="muted">Sin imagen · Pulsa ✎ Editar para añadir 2 fotos o un GIF</small></div>`;
+  }
+
+  document.getElementById('det-titulo').textContent = ej.nombre;
+  document.getElementById('det-nota-rapida').value = ej.notas || '';
+  document.getElementById('det-grupo').textContent = ej.musculo || '-';
+  document.getElementById('det-musculo-principal').textContent = ej.musculoPrincipal || ej.musculo || '-';
+  document.getElementById('det-equipo').textContent = (ej.equipo || 'Peso corporal') + (ej.porLado ? ' · Por lado (Izq/Der)' : '');
+
+  // Guía estructurada: PREPARACIÓN, EJECUCIÓN, CONSEJOS CLAVE
+  const bloques = [];
+  if (ej.preparacion && ej.preparacion.trim()) {
+    bloques.push(`<h4>PREPARACIÓN</h4><p>${ej.preparacion.trim()}</p>`);
+  }
+  if (ej.ejecucion && ej.ejecucion.trim()) {
+    const pasos = ej.ejecucion.split('\n').map(l => l.replace(/^\d+[\.\)\-]\s*/, '').trim()).filter(Boolean);
+    bloques.push(`<h4>EJECUCIÓN</h4><ol>${pasos.map(p => `<li>${p}</li>`).join('')}</ol>`);
+  }
+  if (ej.consejos && ej.consejos.trim()) {
+    const tips = ej.consejos.split('\n').map(l => l.replace(/^\d+[\.\)\-]\s*/, '').trim()).filter(Boolean);
+    bloques.push(`<h4>CONSEJOS CLAVE</h4><ol>${tips.map(t => `<li>${t}</li>`).join('')}</ol>`);
+  }
+  if (!bloques.length) {
+    bloques.push(`<p class="muted">Aún no hay instrucciones redactadas. Pulsa <strong>✎ Editar</strong> arriba para añadir Preparación, Ejecución y Consejos Clave.</p>`);
+  }
+  document.getElementById('det-guia-bloques').innerHTML = bloques.join('');
+
+  cambiarTabDetalleEj('inst');
+  renderRegistrosEjercicio(ej);
+  navegar('ejercicio-detalle');
 }
 
-function confirmarEjercicioRealizado() {
+function cambiarTabDetalleEj(tab) {
+  document.getElementById('det-panel-inst').style.display = tab === 'inst' ? 'block' : 'none';
+  document.getElementById('det-panel-reg').style.display = tab === 'reg' ? 'block' : 'none';
+  document.getElementById('det-tab-inst').classList.toggle('active', tab === 'inst');
+  document.getElementById('det-tab-reg').classList.toggle('active', tab === 'reg');
+}
+
+function guardarNotaRapidaEjercicio() {
+  if (!ejercicioSeleccionadoId) return;
+  const db = cargarDB();
+  const ej = db.catalogoEjercicios.find(x => x.id === ejercicioSeleccionadoId);
+  if (!ej) return;
+  ej.notas = document.getElementById('det-nota-rapida').value.trim();
+  guardarDB(db);
+}
+
+function eliminarEjercicioActual() {
+  if (!ejercicioSeleccionadoId) return;
+  if (!confirm('¿Eliminar este ejercicio del catálogo?')) return;
+  const db = cargarDB();
+  db.catalogoEjercicios = db.catalogoEjercicios.filter(x => x.id !== ejercicioSeleccionadoId);
+  guardarDB(db);
+  ejercicioSeleccionadoId = null;
+  abrirCatalogoEjercicios();
+}
+
+function obtenerHistorialEjercicio(db, ej) {
+  const targetNorm = normalizarTexto(ej.nombre);
+  return db.sesiones.filter(s =>
+    (s.ejercicioId && s.ejercicioId === ej.id) ||
+    normalizarTexto(s.nombre) === targetNorm
+  );
+}
+
+function renderRegistrosEjercicio(ej) {
+  const db = cargarDB();
+  const cont = document.getElementById('det-registros-contenido');
+  const registros = obtenerHistorialEjercicio(db, ej);
+
+  if (!registros.length) {
+    cont.innerHTML = `
+      <div class="empty-state-center">
+        <h3>Sin historial de entrenamientos</h3>
+        <p>Aquí se muestran tus entrenamientos completados, tu mejor marca (PR) y tu progresión.</p>
+      </div>`;
+    return;
+  }
+
+  // Calcular mejor marca (PR)
+  let mejorPeso = 0, mejorReps = 0, mejorSeg = 0, fechaPR = registros[0].fecha;
+  registros.forEach(r => {
+    const sets = Array.isArray(r.seriesDetalle) ? r.seriesDetalle : [];
+    const maxP = sets.length ? Math.max(...sets.map(x => Number(x.peso) || 0)) : (Number(r.mejorPeso) || 0);
+    const maxR = sets.length ? Math.max(...sets.map(x => Number(x.reps) || 0)) : (Number(r.mejorReps) || 0);
+    if (ej.modo === 'tiempo') {
+      if (maxR >= mejorSeg) { mejorSeg = maxR; fechaPR = r.fecha; }
+    } else {
+      if (maxP > mejorPeso || (maxP === mejorPeso && maxR > mejorReps)) {
+        mejorPeso = maxP;
+        mejorReps = maxR;
+        fechaPR = r.fecha;
+      }
+    }
+  });
+
+  // Gráfica de progresión (orden cronológico antiguo -> reciente)
+  const crono = [...registros].reverse();
+  const valores = crono.map(r => {
+    const sets = Array.isArray(r.seriesDetalle) ? r.seriesDetalle : [];
+    if (ej.modo === 'tiempo') return sets.length ? Math.max(...sets.map(x => Number(x.reps) || 0)) : (Number(r.mejorReps) || 0);
+    const mp = sets.length ? Math.max(...sets.map(x => Number(x.peso) || 0)) : (Number(r.mejorPeso) || 0);
+    return mp > 0 ? mp : (sets.length ? Math.max(...sets.map(x => Number(x.reps) || 0)) : 1);
+  });
+
+  let chartSvg = '';
+  if (valores.length >= 2) {
+    const minV = Math.min(...valores) * 0.9;
+    const maxV = Math.max(...valores) * 1.1 || 10;
+    const pts = valores.map((v, i) => {
+      const x = 18 + (i / (valores.length - 1)) * 264;
+      const y = 72 - ((v - minV) / Math.max(1, maxV - minV)) * 56;
+      return `${x},${y}`;
+    }).join(' ');
+    chartSvg = `
+      <div class="card" style="padding:0.85rem; margin-bottom:0.9rem;">
+        <div class="flex-between mb-1"><strong style="font-size:0.85rem;">📈 Progresión (${ej.modo === 'tiempo' ? 'Segundos' : 'Mejor carga / reps'})</strong><span class="muted">${crono.length} sesiones</span></div>
+        <svg viewBox="0 0 300 85" width="100%" height="85">
+          <polyline fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+          ${valores.map((v, i) => {
+            const x = 18 + (i / (valores.length - 1)) * 264;
+            const y = 72 - ((v - minV) / Math.max(1, maxV - minV)) * 56;
+            return `<circle cx="${x}" cy="${y}" r="4" fill="#1d4ed8" />`;
+          }).join('')}
+        </svg>
+      </div>`;
+  }
+
+  const prHtml = ej.modo === 'tiempo'
+    ? `
+      <div class="pr-banner">
+        <div class="flex-between"><strong>🏆 MEJOR MARCA (PR)</strong><span class="badge-pill">Realizado ${registros.length} ${registros.length === 1 ? 'vez' : 'veces'}</span></div>
+        <div class="pr-grid">
+          <div class="pr-cell"><strong>${fmtMMSS(mejorSeg)}</strong><small>Mejor tiempo</small></div>
+          <div class="pr-cell"><strong>${registros.length}</strong><small>Veces hecho</small></div>
+          <div class="pr-cell"><strong>${fechaPR}</strong><small>Fecha PR</small></div>
+        </div>
+      </div>`
+    : `
+      <div class="pr-banner">
+        <div class="flex-between"><strong>🏆 MEJOR MARCA (PR)</strong><span class="badge-pill">Realizado ${registros.length} ${registros.length === 1 ? 'vez' : 'veces'}</span></div>
+        <div class="pr-grid">
+          <div class="pr-cell"><strong>${mejorPeso} kg</strong><small>Mejor peso</small></div>
+          <div class="pr-cell"><strong>${mejorReps} reps</strong><small>Repeticiones</small></div>
+          <div class="pr-cell"><strong>${fechaPR}</strong><small>Fecha PR</small></div>
+        </div>
+      </div>`;
+
+  // Lista con cálculo de progresión respecto a la sesión anterior
+  const listaHtml = registros.map((r, idx) => {
+    const sets = Array.isArray(r.seriesDetalle) ? r.seriesDetalle : [];
+    const prev = registros[idx + 1];
+    let badgeProg = '';
+    if (prev) {
+      const pAct = sets.length ? Math.max(...sets.map(x => Number(x.peso) || 0)) : (Number(r.mejorPeso) || 0);
+      const pPrev = Array.isArray(prev.seriesDetalle) && prev.seriesDetalle.length ? Math.max(...prev.seriesDetalle.map(x => Number(x.peso) || 0)) : (Number(prev.mejorPeso) || 0);
+      const rAct = sets.length ? Math.max(...sets.map(x => Number(x.reps) || 0)) : (Number(r.mejorReps) || 0);
+      const rPrev = Array.isArray(prev.seriesDetalle) && prev.seriesDetalle.length ? Math.max(...prev.seriesDetalle.map(x => Number(x.reps) || 0)) : (Number(prev.mejorReps) || 0);
+      if (ej.modo === 'tiempo' && rAct > rPrev) badgeProg = `<span class="prog-badge">+${rAct - rPrev}s</span>`;
+      else if (pAct > pPrev) badgeProg = `<span class="prog-badge">+${(pAct - pPrev).toFixed(1).replace('.0', '')} kg</span>`;
+      else if (pAct === pPrev && rAct > rPrev) badgeProg = `<span class="prog-badge">+${rAct - rPrev} reps</span>`;
+    }
+
+    const detalleSeries = sets.length
+      ? sets.map((s, si) => `${s.lado ? `[${s.lado}] ` : `#${si + 1}: `}${ej.modo === 'tiempo' ? fmtMMSS(s.reps) : `${s.peso}kg×${s.reps}`}`).join(' · ')
+      : (r.notas || `${r.minutos || 1} min`);
+
+    return `
+      <div class="item-row">
+        <div style="flex:1;">
+          <strong>${r.fecha}</strong> ${badgeProg}
+          <div class="muted" style="margin-top:0.2rem;">${sets.length ? sets.length + ' series · ' : ''}${detalleSeries}</div>
+          ${r.notaUsuario ? `<small class="muted">📝 ${r.notaUsuario}</small>` : ''}
+        </div>
+        <button class="btn-ghost-sm" onclick="borrarAsientoSesion(${r.id})" title="Borrar registro">🗑</button>
+      </div>`;
+  }).join('');
+
+  cont.innerHTML = `${prHtml}${chartSvg}<div class="list-stack">${listaHtml}</div>`;
+}
+
+// ==========================================
+// REALIZAR EJERCICIO SUELTO EN VIVO (CON INTERRUPTOR IZQ/DER Y MODO TIEMPO)
+// ==========================================
+function iniciarEjercicioSueltoVivo() {
   const db = cargarDB();
   const ej = db.catalogoEjercicios.find(x => x.id === ejercicioSeleccionadoId);
   if (!ej) return;
 
-  const series = Number(document.getElementById('real-series').value) || 1;
-  const reps = Number(document.getElementById('real-reps').value) || 1;
-  const peso = Number(document.getElementById('real-peso').value) || 0;
-  const minutos = Number(document.getElementById('real-min').value) || 5;
-  const notaHoy = document.getElementById('real-nota-hoy').value.trim();
+  // Buscar última marca de este ejercicio para precargar peso/reps
+  const hist = obtenerHistorialEjercicio(db, ej);
+  let ultPeso = 0, ultReps = ej.modo === 'tiempo' ? 45 : 10;
+  if (hist.length && Array.isArray(hist[0].seriesDetalle) && hist[0].seriesDetalle.length) {
+    ultPeso = Number(hist[0].seriesDetalle[0].peso) || 0;
+    ultReps = Number(hist[0].seriesDetalle[0].reps) || ultReps;
+  }
 
-  const mult = ej.modo === 'unilateral' ? 2 : 1;
-  const volumen = ej.modo === 'tiempo' ? 0 : (series * reps * peso * mult);
+  const porLado = Boolean(ej.porLado);
+  const seriesInit = porLado
+    ? [
+        { num: 1, lado: 'IZQ', peso: ultPeso, reps: ultReps, done: false },
+        { num: 1, lado: 'DER', peso: ultPeso, reps: ultReps, done: false }
+      ]
+    : [{ num: 1, lado: null, peso: ultPeso, reps: ultReps, done: false }];
+
+  soloVivo = { ej, porLado, series: seriesInit };
+
+  document.getElementById('solo-ej-nombre').textContent = ej.nombre;
+  document.getElementById('solo-toggle-lado').checked = porLado;
+  document.getElementById('solo-nota-sesion').value = '';
+
+  // Bloque tiempo si el ejercicio es por tiempo
+  const boxTiempo = document.getElementById('solo-tiempo-box');
+  if (ej.modo === 'tiempo') {
+    boxTiempo.style.display = 'block';
+    document.getElementById('solo-obj-min').value = Math.floor(ultReps / 60);
+    document.getElementById('solo-obj-seg').value = ultReps % 60;
+    sincronizarObjetivoTiempoSolo();
+  } else {
+    boxTiempo.style.display = 'none';
+  }
+
+  // Arrancar cronómetro general del ejercicio
+  soloSeconds = 0;
+  document.getElementById('solo-stopwatch').textContent = '00:00';
+  clearInterval(soloClockInt);
+  soloClockInt = setInterval(() => {
+    soloSeconds++;
+    document.getElementById('solo-stopwatch').textContent = fmtMMSS(soloSeconds);
+  }, 1000);
+
+  renderSeriesSoloVivo();
+  navegar('ejercicio-vivo');
+}
+
+function sincronizarObjetivoTiempoSolo() {
+  clearInterval(soloCdInt);
+  soloCdCorriendo = false;
+  const m = Number(document.getElementById('solo-obj-min').value) || 0;
+  const s = Number(document.getElementById('solo-obj-seg').value) || 0;
+  soloCdRestante = Math.max(1, m * 60 + s);
+  document.getElementById('solo-cd-display').textContent = fmtMMSS(soloCdRestante);
+  document.getElementById('solo-cd-estado').textContent = 'Listo para iniciar';
+  document.getElementById('btn-solo-cd').textContent = '▶ Iniciar tiempo';
+  if (soloVivo && soloVivo.ej.modo === 'tiempo') {
+    soloVivo.series.forEach(sr => { if (!sr.done) sr.reps = soloCdRestante; });
+    renderSeriesSoloVivo();
+  }
+}
+
+function toggleCuentaAtrasSolo() {
+  if (soloCdCorriendo) {
+    clearInterval(soloCdInt);
+    soloCdCorriendo = false;
+    document.getElementById('btn-solo-cd').textContent = '▶ Reanudar';
+    return;
+  }
+  soloCdCorriendo = true;
+  document.getElementById('btn-solo-cd').textContent = '⏸ Pausar';
+  document.getElementById('solo-cd-estado').textContent = '🔥 En marcha...';
+  soloCdInt = setInterval(() => {
+    soloCdRestante--;
+    document.getElementById('solo-cd-display').textContent = fmtMMSS(soloCdRestante);
+    if (soloCdRestante <= 0) {
+      clearInterval(soloCdInt);
+      soloCdCorriendo = false;
+      beep(880, 0.35);
+      document.getElementById('solo-cd-estado').textContent = '✅ ¡Serie completada!';
+      document.getElementById('btn-solo-cd').textContent = '▶ Iniciar tiempo';
+      // Marcar automáticamente la primera serie sin completar
+      if (soloVivo) {
+        const pend = soloVivo.series.find(x => !x.done);
+        if (pend) { pend.done = true; renderSeriesSoloVivo(); }
+      }
+    }
+  }, 1000);
+}
+
+function resetCuentaAtrasSolo() { sincronizarObjetivoTiempoSolo(); }
+
+function togglePorLadoEnVivo(activado) {
+  if (!soloVivo) return;
+  soloVivo.porLado = activado;
+  if (activado) {
+    const nuevas = [];
+    soloVivo.series.forEach((s, idx) => {
+      if (s.lado) {
+        nuevas.push(s);
+      } else {
+        nuevas.push({ num: idx + 1, lado: 'IZQ', peso: s.peso, reps: s.reps, done: s.done });
+        nuevas.push({ num: idx + 1, lado: 'DER', peso: s.peso, reps: s.reps, done: false });
+      }
+    });
+    soloVivo.series = nuevas;
+  } else {
+    const colapsadas = [];
+    soloVivo.series.forEach(s => {
+      if (!s.lado || s.lado === 'IZQ') {
+        colapsadas.push({ num: colapsadas.length + 1, lado: null, peso: s.peso, reps: s.reps, done: s.done });
+      }
+    });
+    soloVivo.series = colapsadas.length ? colapsadas : [{ num: 1, lado: null, peso: 0, reps: 10, done: false }];
+  }
+  renderSeriesSoloVivo();
+}
+
+function anadirSerieSuelta() {
+  if (!soloVivo) return;
+  const ult = soloVivo.series[soloVivo.series.length - 1] || { peso: 0, reps: soloVivo.ej.modo === 'tiempo' ? 45 : 10 };
+  if (soloVivo.porLado) {
+    const nextNum = Math.floor(soloVivo.series.length / 2) + 1;
+    soloVivo.series.push({ num: nextNum, lado: 'IZQ', peso: ult.peso, reps: ult.reps, done: false });
+    soloVivo.series.push({ num: nextNum, lado: 'DER', peso: ult.peso, reps: ult.reps, done: false });
+  } else {
+    soloVivo.series.push({ num: soloVivo.series.length + 1, lado: null, peso: ult.peso, reps: ult.reps, done: false });
+  }
+  renderSeriesSoloVivo();
+}
+
+function toggleCheckSerieSuelta(idx) {
+  soloVivo.series[idx].done = !soloVivo.series[idx].done;
+  if (soloVivo.series[idx].done) beep(660, 0.1);
+  renderSeriesSoloVivo();
+}
+
+function actualizarCampoSerieSuelta(idx, campo, val) {
+  soloVivo.series[idx][campo] = Number(val) || 0;
+}
+
+function eliminarSerieSuelta(idx) {
+  if (soloVivo.series.length <= 1) return;
+  soloVivo.series.splice(idx, 1);
+  renderSeriesSoloVivo();
+}
+
+function renderSeriesSoloVivo() {
+  if (!soloVivo) return;
+  const esTiempo = soloVivo.ej.modo === 'tiempo';
+  const hechas = soloVivo.series.filter(s => s.done).length;
+  document.getElementById('solo-series-resumen').textContent = `${hechas}/${soloVivo.series.length} hechas`;
+
+  document.getElementById('solo-series-list').innerHTML = soloVivo.series.map((s, idx) => {
+    const tagLado = s.lado
+      ? `<span class="lado-badge ${s.lado === 'IZQ' ? 'lado-izq' : 'lado-der'}">${s.num}·${s.lado}</span>`
+      : `<strong>#${idx + 1}</strong>`;
+    return `
+      <div class="set-row ${s.done ? 'done' : ''}">
+        <button class="set-check" onclick="toggleCheckSerieSuelta(${idx})">${s.done ? '✓' : ''}</button>
+        ${tagLado}
+        <div class="set-input-wrap">
+          <input type="number" step="0.5" value="${s.peso}" onchange="actualizarCampoSerieSuelta(${idx},'peso',this.value)" />
+          <span>KG</span>
+        </div>
+        <div class="set-input-wrap">
+          <input type="number" value="${s.reps}" onchange="actualizarCampoSerieSuelta(${idx},'reps',this.value)" />
+          <span>${esTiempo ? 'SEG' : 'REPS'}</span>
+        </div>
+        <button class="btn-del-set" onclick="eliminarSerieSuelta(${idx})" title="Quitar serie">✕</button>
+      </div>`;
+  }).join('');
+}
+
+function cancelarEjercicioSueltoVivo() {
+  if (!confirm('¿Cancelar sin guardar este ejercicio?')) return;
+  clearInterval(soloClockInt);
+  clearInterval(soloCdInt);
+  detenerTimerDescanso();
+  abrirDetalleEjercicio(ejercicioSeleccionadoId);
+}
+
+function finalizarEjercicioSueltoVivo() {
+  clearInterval(soloClockInt);
+  clearInterval(soloCdInt);
+  detenerTimerDescanso();
+
+  if (!soloVivo) return;
+  let hechas = soloVivo.series.filter(s => s.done);
+  // Si el usuario no marcó ningún check pero pulsó finalizar, guardamos las series rellenadas
+  if (!hechas.length) {
+    hechas = soloVivo.series.map(s => ({ ...s, done: true }));
+  }
+
+  const esTiempo = soloVivo.ej.modo === 'tiempo';
+  const volTotal = esTiempo ? 0 : hechas.reduce((acc, s) => acc + ((Number(s.peso) || 0) * (Number(s.reps) || 0)), 0);
+  const mejorPeso = Math.max(0, ...hechas.map(s => Number(s.peso) || 0));
+  const mejorReps = Math.max(0, ...hechas.map(s => Number(s.reps) || 0));
+  const notaU = document.getElementById('solo-nota-sesion').value.trim();
+
+  const db = cargarDB();
+  // Guardar preferencia de porLado en el ejercicio
+  const ejRef = db.catalogoEjercicios.find(x => x.id === soloVivo.ej.id);
+  if (ejRef) ejRef.porLado = soloVivo.porLado;
 
   db.sesiones.unshift({
     id: Date.now(),
     fecha: hoyISO(),
-    disciplina: ej.disciplina || 'Ejercicio Realizado',
-    nombre: ej.nombre,
-    minutos,
-    volumen,
-    musculos: { [ej.musculo]: series },
-    notas: `${ej.modo} · ${series}x${reps}${peso ? ' · ' + peso + 'kg' : ''}${notaHoy ? ' · ' + notaHoy : ''}`
+    ejercicioId: soloVivo.ej.id,
+    disciplina: soloVivo.ej.disciplina || 'Ejercicio',
+    nombre: soloVivo.ej.nombre,
+    minutos: Math.max(1, Math.round(soloSeconds / 60)),
+    duracionSeg: soloSeconds,
+    volumen: volTotal,
+    seriesTotal: hechas.length,
+    seriesDetalle: hechas,
+    mejorPeso,
+    mejorReps,
+    porLado: soloVivo.porLado,
+    musculos: { [soloVivo.ej.musculo]: hechas.length },
+    notaUsuario: notaU,
+    notas: `${hechas.length} series · ${esTiempo ? 'Máx ' + fmtMMSS(mejorReps) : mejorPeso + 'kg × ' + mejorReps + ' reps'}${soloVivo.porLado ? ' (Izq/Der)' : ''}${notaU ? ' · ' + notaU : ''}`
   });
 
   guardarDB(db);
-  beep(740, 0.18);
-  document.getElementById('modal-realizar-ejercicio').style.display = 'none';
+  beep(820, 0.22);
   renderInicio();
-  alert(`✔ "${ej.nombre}" guardado como ejercicio realizado.`);
+  abrirDetalleEjercicio(soloVivo.ej.id);
+  cambiarTabDetalleEj('reg');
 }
 
-// --- CREAR / EDITAR EJERCICIO CON 2 IMÁGENES COMPRIMIDAS ---
+// ==========================================
+// CREAR / EDITAR EJERCICIO (2 IMÁGENES + ROTAR 90°)
+// ==========================================
+function procesarImagenCanvas(src, grados = 0, maxW = 540) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const rad = (grados * Math.PI) / 180;
+      const rot90 = Math.abs(grados % 180) === 90;
+      let w = img.width, h = img.height;
+      if (Math.max(w, h) > maxW) {
+        const sc = maxW / Math.max(w, h);
+        w = Math.round(w * sc); h = Math.round(h * sc);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = rot90 ? h : w;
+      canvas.height = rot90 ? w : h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(rad);
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      resolve(canvas.toDataURL('image/jpeg', 0.76));
+    };
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
 function cargarImagenEjercicio(event, num) {
   const file = event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (e) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      const maxW = 480;
-      const scale = Math.min(1, maxW / img.width);
-      canvas.width = img.width * scale;
-      canvas.height = img.height * scale;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const comprimida = canvas.toDataURL('image/jpeg', 0.72);
-      document.getElementById(`cat-ej-img${num}`).value = comprimida;
+  reader.onload = async (e) => {
+    try {
+      const comp = await procesarImagenCanvas(e.target.result, 0);
+      document.getElementById(`cat-ej-img${num}`).value = comp;
       actualizarPreviewImgs();
-    };
-    img.src = e.target.result;
+    } catch {}
   };
   reader.readAsDataURL(file);
+}
+
+async function rotarImagenEditor(num) {
+  const input = document.getElementById(`cat-ej-img${num}`);
+  const src = input.value.trim();
+  if (!src) return;
+  try {
+    input.value = await procesarImagenCanvas(src, 90);
+    actualizarPreviewImgs();
+  } catch {
+    alert('No se pudo rotar esa URL externa por restricciones del servidor. Funciona con todas las fotos subidas desde tu dispositivo.');
+  }
 }
 
 function actualizarPreviewImgs() {
@@ -367,11 +845,17 @@ function abrirModalEjercicio(id) {
   document.getElementById('cat-modal-title').textContent = ej ? 'Modificar Ejercicio' : 'Nuevo Ejercicio';
   document.getElementById('cat-edit-id').value = ej ? ej.id : '';
   document.getElementById('cat-ej-nombre').value = ej ? ej.nombre : '';
-  document.getElementById('cat-ej-disc').value = ej ? ej.disciplina : 'Hipertrofia';
   document.getElementById('cat-ej-musculo').value = ej ? ej.musculo : (db.gruposMusculares[0] || 'Empuje');
-  document.getElementById('cat-ej-modo').value = ej ? ej.modo : 'bilateral';
+  document.getElementById('cat-ej-principal').value = ej ? (ej.musculoPrincipal || '') : '';
+  document.getElementById('cat-ej-equipo').value = ej ? (ej.equipo || '') : 'Peso corporal';
+  document.getElementById('cat-ej-disc').value = ej ? ej.disciplina : 'Hipertrofia';
+  document.getElementById('cat-ej-modo').value = ej ? ej.modo : 'repeticiones';
+  document.getElementById('cat-ej-porlado').checked = ej ? Boolean(ej.porLado) : false;
   document.getElementById('cat-ej-img1').value = ej ? (ej.img1 || '') : '';
   document.getElementById('cat-ej-img2').value = ej ? (ej.img2 || '') : '';
+  document.getElementById('cat-ej-prep').value = ej ? (ej.preparacion || '') : '';
+  document.getElementById('cat-ej-ejec').value = ej ? (ej.ejecucion || '') : '';
+  document.getElementById('cat-ej-cons').value = ej ? (ej.consejos || '') : '';
   document.getElementById('cat-ej-notas').value = ej ? (ej.notas || '') : '';
   actualizarPreviewImgs();
   document.getElementById('modal-ejercicio-cat').style.display = 'flex';
@@ -383,16 +867,22 @@ function guardarEjercicioCatalogo() {
   const editId = document.getElementById('cat-edit-id').value;
   const db = cargarDB();
 
-  const item = {
+  const item = normalizarEjercicio({
     id: editId || 'ej-' + Date.now(),
     nombre,
     disciplina: document.getElementById('cat-ej-disc').value,
     musculo: document.getElementById('cat-ej-musculo').value,
+    musculoPrincipal: document.getElementById('cat-ej-principal').value.trim() || document.getElementById('cat-ej-musculo').value,
+    equipo: document.getElementById('cat-ej-equipo').value.trim() || 'Peso corporal',
     modo: document.getElementById('cat-ej-modo').value,
+    porLado: document.getElementById('cat-ej-porlado').checked,
     img1: document.getElementById('cat-ej-img1').value.trim(),
     img2: document.getElementById('cat-ej-img2').value.trim(),
+    preparacion: document.getElementById('cat-ej-prep').value.trim(),
+    ejecucion: document.getElementById('cat-ej-ejec').value.trim(),
+    consejos: document.getElementById('cat-ej-cons').value.trim(),
     notas: document.getElementById('cat-ej-notas').value.trim()
-  };
+  });
 
   if (editId) {
     const idx = db.catalogoEjercicios.findIndex(x => x.id === editId);
@@ -403,22 +893,126 @@ function guardarEjercicioCatalogo() {
 
   guardarDB(db);
   document.getElementById('modal-ejercicio-cat').style.display = 'none';
-  renderCatalogoEjercicios();
+  if (vistaActual === 'ejercicio-detalle' && editId) abrirDetalleEjercicio(editId);
+  else renderCatalogoEjercicios();
 }
 
-function eliminarEjercicioCatalogo(id) {
-  if (!confirm('¿Eliminar este ejercicio de tu lista?')) return;
+// ==========================================
+// IMPORTADOR BIBLIOTECA OPEN-SOURCE (GIFS EN ESPAÑOL + PACK LOCAL)
+// ==========================================
+function abrirModalBiblioOnline() {
+  document.getElementById('modal-biblio-online').style.display = 'flex';
+  if (!biblioOnlineCargada) cargarBiblioOnline(false);
+  else filtrarBiblioOnline();
+}
+
+async function cargarBiblioOnline(forzar) {
+  const est = document.getElementById('bib-online-estado');
+  est.textContent = 'Cargando catálogo abierto de ejercicios con GIFs...';
+
+  const locales = PACK_LOCAL_EXTRA.map((e, i) => ({ ...normalizarEjercicio(e), _srcId: 'loc-' + i }));
+  let externos = [];
+
+  try {
+    // 1. Intento principal: ExerciseGymGifsDB (Español con GIFs)
+    const res = await fetch('https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@main/api/es/exercises.json');
+    if (res.ok) {
+      const data = await res.json();
+      const lista = Array.isArray(data) ? data : (data.exercises || []);
+      externos = lista.map((x, idx) => ({
+        _srcId: 'gif-' + (x.id || idx),
+        nombre: x.name || x.nombre || 'Ejercicio',
+        musculo: x.bodyPart || x.target || 'General',
+        musculoPrincipal: x.target || x.bodyPart || '',
+        equipo: x.equipment || 'Peso corporal',
+        disciplina: 'Hipertrofia',
+        modo: 'repeticiones',
+        porLado: false,
+        img1: x.gifUrl || '',
+        img2: '',
+        preparacion: Array.isArray(x.instructions) && x.instructions[0] ? x.instructions[0] : '',
+        ejecucion: Array.isArray(x.instructions) ? x.instructions.slice(1).join('\n') : '',
+        consejos: ''
+      }));
+    }
+  } catch {}
+
+  if (!externos.length) {
+    try {
+      // 2. Respaldo open-source: free-exercise-db (2 imágenes por ejercicio)
+      const res2 = await fetch('https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json');
+      if (res2.ok) {
+        const data2 = await res2.json();
+        const imgBase = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+        externos = data2.map((x, idx) => ({
+          _srcId: 'fedb-' + idx,
+          nombre: x.name,
+          musculo: (x.primaryMuscles && x.primaryMuscles[0]) || 'General',
+          musculoPrincipal: (x.primaryMuscles || []).join(', '),
+          equipo: x.equipment || 'Peso corporal',
+          disciplina: 'Hipertrofia',
+          modo: 'repeticiones',
+          porLado: false,
+          img1: x.images && x.images[0] ? imgBase + x.images[0] : '',
+          img2: x.images && x.images[1] ? imgBase + x.images[1] : '',
+          preparacion: (x.instructions && x.instructions[0]) || '',
+          ejecucion: (x.instructions || []).slice(1).join('\n'),
+          consejos: ''
+        }));
+      }
+    } catch {}
+  }
+
+  biblioOnlineCache = [...locales, ...externos];
+  biblioOnlineCargada = true;
+  est.textContent = externos.length
+    ? `✅ ${biblioOnlineCache.length} ejercicios disponibles (GIFs / 2 fotos open-source + pack personal).`
+    : `⚠️ Sin conexión a GitHub CDN. Mostrando ${locales.length} ejercicios del pack local.`;
+  filtrarBiblioOnline();
+}
+
+function filtrarBiblioOnline() {
+  const q = document.getElementById('bib-online-buscar').value;
+  const matches = biblioOnlineCache
+    .filter(e => coincideBusqueda(`${e.nombre} ${e.musculo} ${e.musculoPrincipal} ${e.equipo}`, q))
+    .slice(0, 35);
+
+  document.getElementById('bib-online-lista').innerHTML = matches.length
+    ? matches.map(e => `
+      <div class="item-row">
+        <div style="display:flex; align-items:center; gap:0.7rem; flex:1; min-width:0;">
+          <div class="ej-thumb-sq" style="width:48px; height:48px; font-size:0.95rem;">
+            ${e.img1 ? `<img src="${e.img1}" alt="" loading="lazy" />` : obtenerIniciales(e.nombre)}
+          </div>
+          <div style="min-width:0;">
+            <strong style="display:block; font-size:0.92rem;">${e.nombre}</strong>
+            <small class="muted">${e.musculoPrincipal || e.musculo} · ${e.equipo}</small>
+          </div>
+        </div>
+        <button class="btn-pill" onclick="importarDesdeBiblioOnline('${e._srcId}')">+ Añadir</button>
+      </div>`).join('')
+    : '<p class="muted">No hay resultados con esa búsqueda.</p>';
+}
+
+function importarDesdeBiblioOnline(srcId) {
+  const item = biblioOnlineCache.find(x => x._srcId === srcId);
+  if (!item) return;
   const db = cargarDB();
-  db.catalogoEjercicios = db.catalogoEjercicios.filter(x => x.id !== id);
+  if (db.catalogoEjercicios.some(x => normalizarTexto(x.nombre) === normalizarTexto(item.nombre))) {
+    return alert('Ya tienes ese ejercicio en tu lista.');
+  }
+  const nuevo = normalizarEjercicio({ ...item, id: 'ej-' + Date.now() });
+  db.catalogoEjercicios.unshift(nuevo);
   guardarDB(db);
   renderCatalogoEjercicios();
+  alert(`✔ "${nuevo.nombre}" añadido a tu lista de ejercicios.`);
 }
 
 // ==========================================
-// BORRAR ASIENTOS DE EJERCICIOS REALIZADOS
+// BORRAR ASIENTOS (INDIVIDUAL, DEL DÍA O TODOS)
 // ==========================================
 function borrarAsientoSesion(id) {
-  if (!confirm('¿Borrar este asiento de ejercicio realizado?')) return;
+  if (!confirm('¿Borrar este registro?')) return;
   const db = cargarDB();
   db.sesiones = db.sesiones.filter(s => s.id !== id);
   guardarDB(db);
@@ -426,8 +1020,18 @@ function borrarAsientoSesion(id) {
   if (vistaActual === 'disciplina') renderDisciplina();
 }
 
+function borrarEjerciciosDelDia() {
+  const db = cargarDB();
+  const hay = db.sesiones.some(s => s.fecha === fechaAgendaSel);
+  if (!hay) return alert('No hay ejercicios registrados en esta fecha.');
+  if (!confirm(`¿Borrar todos los ejercicios registrados el ${fechaAgendaSel}?`)) return;
+  db.sesiones = db.sesiones.filter(s => s.fecha !== fechaAgendaSel);
+  guardarDB(db);
+  refrescarVistaActual();
+}
+
 function borrarTodosAsientos() {
-  if (!confirm('¿Seguro que quieres borrar TODOS los asientos de ejercicios realizados? Esta acción no se puede deshacer.')) return;
+  if (!confirm('¿Seguro que quieres borrar TODOS los asientos del historial?')) return;
   const db = cargarDB();
   db.sesiones = [];
   guardarDB(db);
@@ -435,7 +1039,7 @@ function borrarTodosAsientos() {
 }
 
 // ==========================================
-// RUTINAS DE HIPERTROFIA Y MODO EN VIVO
+// RUTINAS DE HIPERTROFIA Y MODO EN VIVO (CON INTERRUPTOR IZQ/DER)
 // ==========================================
 function abrirRutinaDetalle(id) {
   const db = cargarDB();
@@ -449,13 +1053,13 @@ function abrirRutinaDetalle(id) {
   document.getElementById('rut-resumen').textContent = `${rut.completada || 0} veces terminado | ${Math.round(rut.kgTotales || 0)} kg levantado en total`;
 
   document.getElementById('rut-lista-ejercicios').innerHTML = rut.ejercicios.map(ej => {
-    const modoTag = ej.modo === 'unilateral' ? 'Por lado' : (ej.modo === 'tiempo' ? 'Tiempo' : 'Bilateral');
+    const porLado = Boolean(ej.porLado || ej.modo === 'unilateral');
     const esquema = ej.modo === 'tiempo' ? `${ej.series} Sets × ${ej.reps} seg` : `${ej.series} Sets × ${ej.reps} Reps`;
     return `
       <div class="item-row">
         <div>
           <strong>${ej.nombre}</strong><br/>
-          <small class="muted">${esquema} · ${modoTag}</small>
+          <small class="muted">${esquema}${porLado ? ' · Por lado (Izq/Der)' : ''}</small>
         </div>
         <span class="badge-blue">${ej.musculo}</span>
       </div>`;
@@ -466,16 +1070,44 @@ function abrirRutinaDetalle(id) {
 
 function seleccionarRutina(id) { abrirRutinaDetalle(id); }
 
+function duplicarRutinaActual() {
+  const db = cargarDB();
+  const orig = db.rutinas.find(r => r.id === rutinaActivaId);
+  if (!orig) return;
+  const copia = JSON.parse(JSON.stringify(orig));
+  copia.id = 'rut-' + Date.now();
+  copia.nombre = `${orig.nombre} (Copia)`;
+  copia.completada = 0;
+  copia.kgTotales = 0;
+  db.rutinas.push(copia);
+  guardarDB(db);
+  abrirRutinaDetalle(copia.id);
+}
+
+function crearSetsRutina(ej, porLado) {
+  const n = Number(ej.series) || 3;
+  const arr = [];
+  for (let i = 1; i <= n; i++) {
+    if (porLado) {
+      arr.push({ num: i, lado: 'IZQ', done: false, peso: ej.peso || 0, reps: ej.reps || 10 });
+      arr.push({ num: i, lado: 'DER', done: false, peso: ej.peso || 0, reps: ej.reps || 10 });
+    } else {
+      arr.push({ num: i, lado: null, done: false, peso: ej.peso || 0, reps: ej.reps || 10 });
+    }
+  }
+  return arr;
+}
+
 function iniciarEntrenoVivo() {
   const db = cargarDB();
   const rut = db.rutinas.find(r => r.id === rutinaActivaId) || db.rutinas[0];
   entrenoVivo = {
     rutinaId: rut.id,
     nombre: rut.nombre,
-    ejercicios: rut.ejercicios.map(e => ({
-      ...e,
-      sets: Array.from({ length: e.series }, () => ({ done: false, peso: e.peso, reps: e.reps }))
-    }))
+    ejercicios: rut.ejercicios.map(e => {
+      const porLado = Boolean(e.porLado || e.modo === 'unilateral');
+      return { ...e, porLado, sets: crearSetsRutina(e, porLado) };
+    })
   };
   liveSeconds = 0;
   clearInterval(liveClockInt);
@@ -489,36 +1121,71 @@ function iniciarEntrenoVivo() {
   navegar('entreno-vivo');
 }
 
+function togglePorLadoRutinaVivo(ei, activado) {
+  const ej = entrenoVivo.ejercicios[ei];
+  ej.porLado = activado;
+  if (activado) {
+    const nuevas = [];
+    ej.sets.forEach((s, idx) => {
+      if (s.lado) nuevas.push(s);
+      else {
+        nuevas.push({ num: idx + 1, lado: 'IZQ', peso: s.peso, reps: s.reps, done: s.done });
+        nuevas.push({ num: idx + 1, lado: 'DER', peso: s.peso, reps: s.reps, done: false });
+      }
+    });
+    ej.sets = nuevas;
+  } else {
+    const col = [];
+    ej.sets.forEach(s => {
+      if (!s.lado || s.lado === 'IZQ') col.push({ num: col.length + 1, lado: null, peso: s.peso, reps: s.reps, done: s.done });
+    });
+    ej.sets = col;
+  }
+  renderEntrenoVivo();
+}
+
 function renderEntrenoVivo() {
   if (!entrenoVivo) return;
   document.getElementById('live-ejercicios-container').innerHTML = entrenoVivo.ejercicios.map((ej, ei) => {
     const hechos = ej.sets.filter(s => s.done).length;
-    const uLabel = ej.modo === 'tiempo' ? 'Seg' : (ej.modo === 'unilateral' ? 'Izq/Der' : 'Reps');
+    const uLabel = ej.modo === 'tiempo' ? 'SEG' : 'REPS';
     return `
       <div class="card">
         <div class="flex-between mb-1">
           <div>
             <strong>${ej.nombre}</strong>
-            <div class="muted">${hechos}/${ej.sets.length} terminado · ${ej.modo.toUpperCase()}</div>
+            <div class="muted">${hechos}/${ej.sets.length} terminado</div>
           </div>
-          ${ej.modo === 'tiempo' ? `<button class="btn-timer-pill" onclick="iniciarTimerDescanso(${ej.reps})">⏱ ${ej.reps}s</button>` : ''}
+          <label class="switch-row" style="margin:0; gap:0.4rem;">
+            <small class="muted" style="font-weight:700;">Izq/Der</small>
+            <span class="toggle-switch" style="transform:scale(0.82);">
+              <input type="checkbox" ${ej.porLado ? 'checked' : ''} onchange="togglePorLadoRutinaVivo(${ei}, this.checked)" />
+              <span class="toggle-slider"></span>
+            </span>
+          </label>
         </div>
         <div class="list-stack">
-          ${ej.sets.map((s, si) => `
-            <div class="set-row ${s.done ? 'done' : ''}">
-              <button class="set-check" onclick="toggleSerie(${ei},${si})">${s.done ? '✓' : ''}</button>
-              <strong>${si + 1}</strong>
-              <div class="set-input-wrap">
-                <input type="number" value="${s.peso}" onchange="actualizarValorSerie(${ei},${si},'peso',this.value)" />
-                <span>KG</span>
-              </div>
-              <div class="set-input-wrap">
-                <input type="number" value="${s.reps}" onchange="actualizarValorSerie(${ei},${si},'reps',this.value)" />
-                <span>${uLabel}</span>
-              </div>
-            </div>`).join('')}
+          ${ej.sets.map((s, si) => {
+            const tag = s.lado
+              ? `<span class="lado-badge ${s.lado === 'IZQ' ? 'lado-izq' : 'lado-der'}">${s.num}·${s.lado}</span>`
+              : `<strong>#${si + 1}</strong>`;
+            return `
+              <div class="set-row ${s.done ? 'done' : ''}">
+                <button class="set-check" onclick="toggleSerie(${ei},${si})">${s.done ? '✓' : ''}</button>
+                ${tag}
+                <div class="set-input-wrap">
+                  <input type="number" step="0.5" value="${s.peso}" onchange="actualizarValorSerie(${ei},${si},'peso',this.value)" />
+                  <span>KG</span>
+                </div>
+                <div class="set-input-wrap">
+                  <input type="number" value="${s.reps}" onchange="actualizarValorSerie(${ei},${si},'reps',this.value)" />
+                  <span>${uLabel}</span>
+                </div>
+                <button class="btn-del-set" onclick="quitarSerieViva(${ei},${si})">✕</button>
+              </div>`;
+          }).join('')}
         </div>
-        <button class="btn-ghost-sm mt-1" style="width:100%;" onclick="anadirSerieViva(${ei})">+ Añadir una serie</button>
+        <button class="btn-ghost-sm mt-1" style="width:100%;" onclick="anadirSerieViva(${ei})">+ Añadir serie</button>
       </div>`;
   }).join('');
 }
@@ -529,9 +1196,21 @@ function toggleSerie(ei, si) {
   renderEntrenoVivo();
 }
 function actualizarValorSerie(ei, si, campo, val) { entrenoVivo.ejercicios[ei].sets[si][campo] = Number(val) || 0; }
+function quitarSerieViva(ei, si) {
+  if (entrenoVivo.ejercicios[ei].sets.length <= 1) return;
+  entrenoVivo.ejercicios[ei].sets.splice(si, 1);
+  renderEntrenoVivo();
+}
 function anadirSerieViva(ei) {
-  const ref = entrenoVivo.ejercicios[ei].sets[0] || { peso: 0, reps: 10 };
-  entrenoVivo.ejercicios[ei].sets.push({ done: false, peso: ref.peso, reps: ref.reps });
+  const ej = entrenoVivo.ejercicios[ei];
+  const ref = ej.sets[ej.sets.length - 1] || { peso: 0, reps: 10 };
+  if (ej.porLado) {
+    const n = Math.floor(ej.sets.length / 2) + 1;
+    ej.sets.push({ num: n, lado: 'IZQ', done: false, peso: ref.peso, reps: ref.reps });
+    ej.sets.push({ num: n, lado: 'DER', done: false, peso: ref.peso, reps: ref.reps });
+  } else {
+    ej.sets.push({ num: ej.sets.length + 1, lado: null, done: false, peso: ref.peso, reps: ref.reps });
+  }
   renderEntrenoVivo();
 }
 function registrarSiguienteSerie() {
@@ -554,21 +1233,32 @@ function marcarTodosVivos() {
 
 function iniciarTimerDescanso(seg) {
   restSeconds = seg;
-  document.getElementById('rest-timer-bar').style.display = 'flex';
+  ['rest-timer-bar', 'solo-rest-bar'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'flex';
+  });
   clearInterval(restTimerInt);
-  document.getElementById('rest-bar-label').innerHTML = `⏳ Temporizador: <strong>${fmtMMSS(restSeconds)}</strong>`;
+  const pintar = () => {
+    ['rest-bar-label', 'solo-rest-label'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = restSeconds > 0 ? `⏳ Descanso: <strong>${fmtMMSS(restSeconds)}</strong>` : `✅ ¡Descanso completado!`;
+    });
+  };
+  pintar();
   restTimerInt = setInterval(() => {
     restSeconds--;
-    document.getElementById('rest-bar-label').innerHTML = `⏳ Temporizador: <strong>${fmtMMSS(restSeconds)}</strong>`;
-    if (restSeconds <= 0) {
-      clearInterval(restTimerInt);
-      beep(880, 0.35);
-      document.getElementById('rest-bar-label').innerHTML = `✅ ¡Tiempo completado!`;
-    }
+    pintar();
+    if (restSeconds <= 0) { clearInterval(restTimerInt); beep(880, 0.35); }
   }, 1000);
 }
 function ajustarTimerDescanso(delta) { restSeconds += delta; }
-function detenerTimerDescanso() { clearInterval(restTimerInt); document.getElementById('rest-timer-bar').style.display = 'none'; }
+function detenerTimerDescanso() {
+  clearInterval(restTimerInt);
+  ['rest-timer-bar', 'solo-rest-bar'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+}
 
 function cancelarEntrenoVivo() {
   if (confirm('¿Salir sin guardar?')) {
@@ -583,17 +1273,41 @@ function finalizarEntrenoVivo() {
   detenerTimerDescanso();
   const db = cargarDB();
   let volTotal = 0;
-  const musculosHechos = {};
+  let totalEjerciciosHechos = 0;
+  const hoy = hoyISO();
 
-  entrenoVivo.ejercicios.forEach(ej => {
-    ej.sets.forEach(s => {
-      if (s.done) {
-        const mult = ej.modo === 'unilateral' ? 2 : 1;
-        volTotal += ej.modo === 'tiempo' ? 0 : (s.peso * s.reps * mult);
-        musculosHechos[ej.musculo] = (musculosHechos[ej.musculo] || 0) + 1;
-      }
+  // Guardar cada ejercicio completado de la rutina como registro individual (para PR y Contador Diario)
+  const minutosPorEj = Math.max(1, Math.round((liveSeconds / 60) / Math.max(1, entrenoVivo.ejercicios.length)));
+  entrenoVivo.ejercicios.forEach((ej, idx) => {
+    const hechas = ej.sets.filter(s => s.done);
+    if (!hechas.length) return;
+    totalEjerciciosHechos++;
+    const esTiempo = ej.modo === 'tiempo';
+    const volEj = esTiempo ? 0 : hechas.reduce((a, s) => a + (Number(s.peso) || 0) * (Number(s.reps) || 0), 0);
+    volTotal += volEj;
+    const catMatch = db.catalogoEjercicios.find(c => normalizarTexto(c.nombre) === normalizarTexto(ej.nombre));
+
+    db.sesiones.unshift({
+      id: Date.now() + idx,
+      fecha: hoy,
+      ejercicioId: catMatch ? catMatch.id : (ej.id || null),
+      disciplina: `Rutina: ${entrenoVivo.nombre}`,
+      nombre: ej.nombre,
+      minutos: minutosPorEj,
+      volumen: volEj,
+      seriesTotal: hechas.length,
+      seriesDetalle: hechas,
+      mejorPeso: Math.max(0, ...hechas.map(s => Number(s.peso) || 0)),
+      mejorReps: Math.max(0, ...hechas.map(s => Number(s.reps) || 0)),
+      musculos: { [ej.musculo]: hechas.length },
+      notas: `${hechas.length} series en ${entrenoVivo.nombre}`
     });
   });
+
+  if (!totalEjerciciosHechos) {
+    alert('No marcaste ninguna serie como completada.');
+    return abrirRutinaDetalle(rutinaActivaId);
+  }
 
   const rut = db.rutinas.find(r => r.id === entrenoVivo.rutinaId);
   if (rut) {
@@ -601,18 +1315,12 @@ function finalizarEntrenoVivo() {
     rut.kgTotales = (rut.kgTotales || 0) + volTotal;
   }
 
-  db.sesiones.unshift({
-    id: Date.now(), fecha: hoyISO(), disciplina: 'Hipertrofia',
-    nombre: entrenoVivo.nombre, minutos: Math.max(1, Math.round(liveSeconds / 60)),
-    volumen: volTotal, musculos: musculosHechos,
-    notas: `Sesión en vivo (${fmtMMSS(liveSeconds)})`
-  });
   guardarDB(db);
-  alert(`¡Entrenamiento guardado! Volumen movido: ${Math.round(volTotal)} kg.`);
+  alert(`¡Rutina guardada! ${totalEjerciciosHechos} ejercicios registrados · Volumen: ${Math.round(volTotal)} kg.`);
   abrirRutinaDetalle(rutinaActivaId);
 }
 
-// --- EDITOR DE RUTINAS CON BÚSQUEDA COINCIDENTE SIN MAYÚSCULAS NI TILDES ---
+// --- EDITOR DE RUTINAS ---
 let editandoNueva = false;
 function abrirEditorRutina(esNueva) {
   editandoNueva = esNueva;
@@ -634,7 +1342,7 @@ function filtrarPickerRutina() {
   const db = cargarDB();
   const q = document.getElementById('ed-buscar-coincidente').value;
   const box = document.getElementById('ed-coincidencias-box');
-  const matches = db.catalogoEjercicios.filter(e => coincideBusqueda(`${e.nombre} ${e.musculo}`, q)).slice(0, 12);
+  const matches = db.catalogoEjercicios.filter(e => coincideBusqueda(`${e.nombre} ${e.musculo} ${e.musculoPrincipal}`, q)).slice(0, 12);
   box.innerHTML = matches.map(e => `
     <button type="button" class="coincidencia-chip" onclick="agregarEjercicioPorId('${e.id}')">+ ${e.nombre}</button>
   `).join('');
@@ -643,12 +1351,13 @@ function filtrarPickerRutina() {
 function agregarEjercicioPorId(id) {
   const db = cargarDB();
   const ej = db.catalogoEjercicios.find(x => x.id === id);
-  if (ej) agregarFilaEditor({ nombre: ej.nombre, musculo: ej.musculo, modo: ej.modo, series: 3, reps: ej.modo === 'tiempo' ? 45 : 10, peso: 20 });
+  if (ej) agregarFilaEditor({ id: ej.id, nombre: ej.nombre, musculo: ej.musculo, modo: ej.modo, porLado: ej.porLado, series: 3, reps: ej.modo === 'tiempo' ? 45 : 10, peso: 20 });
 }
 
-function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilateral', series: 3, reps: 10, peso: 0 }) {
+function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'repeticiones', porLado: false, series: 3, reps: 10, peso: 0 }) {
   const db = cargarDB();
   const grupos = db.gruposMusculares || DEFAULT_GRUPOS;
+  const esPorLado = Boolean(ej.porLado || ej.modo === 'unilateral');
   const div = document.createElement('div');
   div.className = 'card ed-fila';
   div.style.padding = '0.7rem';
@@ -657,19 +1366,20 @@ function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilater
       <input class="ed-n" placeholder="Ejercicio" value="${ej.nombre}" />
       <button type="button" class="btn-ghost-sm" onclick="this.closest('.ed-fila').remove()">✕</button>
     </div>
-    <div class="form-grid mt-1" style="margin-bottom:0;">
-      <select class="ed-m">
-        ${grupos.map(g => `<option value="${g}" ${ej.musculo === g ? 'selected' : ''}>${g}</option>`).join('')}
-      </select>
+    <div class="form-grid mt-1" style="margin-bottom:0.4rem;">
+      <select class="ed-m">${grupos.map(g => `<option value="${g}" ${ej.musculo === g ? 'selected' : ''}>${g}</option>`).join('')}</select>
       <select class="ed-modo">
-        <option value="bilateral" ${ej.modo === 'bilateral' ? 'selected' : ''}>Bilateral</option>
-        <option value="unilateral" ${ej.modo === 'unilateral' ? 'selected' : ''}>Por Lado</option>
+        <option value="repeticiones" ${ej.modo !== 'tiempo' ? 'selected' : ''}>Repeticiones</option>
         <option value="tiempo" ${ej.modo === 'tiempo' ? 'selected' : ''}>Por Tiempo (seg)</option>
       </select>
-      <input type="number" class="ed-s" value="${ej.series}" placeholder="Series" />
-      <input type="number" class="ed-r" value="${ej.reps}" placeholder="Reps/Seg" />
-      <input type="number" class="ed-p" value="${ej.peso}" placeholder="Kg" />
-    </div>`;
+      <input type="number" class="ed-s" value="${ej.series || 3}" placeholder="Series" />
+      <input type="number" class="ed-r" value="${ej.reps || 10}" placeholder="Reps/Seg" />
+      <input type="number" class="ed-p" value="${ej.peso || 0}" placeholder="Kg" />
+    </div>
+    <label class="switch-row" style="margin:0;">
+      <small class="muted" style="font-weight:700;">Por lado (Izquierda / Derecha)</small>
+      <span class="toggle-switch" style="transform:scale(0.8);"><input type="checkbox" class="ed-lado" ${esPorLado ? 'checked' : ''} /><span class="toggle-slider"></span></span>
+    </label>`;
   document.getElementById('ed-rut-ejercicios').appendChild(div);
 }
 
@@ -682,6 +1392,7 @@ function guardarRutinaEditada() {
     nombre: f.querySelector('.ed-n').value.trim(),
     musculo: f.querySelector('.ed-m').value,
     modo: f.querySelector('.ed-modo').value,
+    porLado: f.querySelector('.ed-lado').checked,
     series: Number(f.querySelector('.ed-s').value) || 3,
     reps: Number(f.querySelector('.ed-r').value) || 10,
     peso: Number(f.querySelector('.ed-p').value) || 0
@@ -713,9 +1424,7 @@ function abrirDisciplina(nombre, tipo = 'general') {
 
   const db = cargarDB();
   const dl = document.getElementById('datalist-ejercicios');
-  if (dl) {
-    dl.innerHTML = db.catalogoEjercicios.map(e => `<option value="${e.nombre}"></option>`).join('');
-  }
+  if (dl) dl.innerHTML = db.catalogoEjercicios.map(e => `<option value="${e.nombre}"></option>`).join('');
 
   document.getElementById('bloque-facial').style.display = tipo === 'facial' ? 'block' : 'none';
   document.getElementById('bloque-timer-rapido').style.display =
@@ -739,7 +1448,6 @@ function autocompletarEjercicioPorNombre(texto) {
   if (!ej) return;
   document.getElementById('ej-modo').value = ej.modo;
   document.getElementById('ej-musculo').value = ej.musculo;
-  if (!document.getElementById('ej-notas').value) document.getElementById('ej-notas').value = ej.notas || '';
 }
 
 function cambiarSubtabDisc(tab) {
@@ -780,8 +1488,7 @@ function cargarPasoFacial() {
   document.getElementById('btn-fac-play').textContent = '▶ Comenzar';
   document.getElementById('fac-lista-ej').innerHTML = facialActual.ejercicios.map((e, i) => `
     <div class="item-row" onclick="facialEjIdx=${i}; cargarPasoFacial();" style="cursor:pointer; ${i === facialEjIdx ? 'border-color:var(--primary);' : ''}">
-      <strong>${i + 1}. ${e.nombre}</strong>
-      <span class="muted">${fmtMMSS(e.seg)}</span>
+      <strong>${i + 1}. ${e.nombre}</strong><span class="muted">${fmtMMSS(e.seg)}</span>
     </div>`).join('');
 }
 
@@ -797,30 +1504,21 @@ function toggleTimerFacial() {
     document.getElementById('fac-timer').textContent = fmtMMSS(facialSegRest);
     if (facialSegRest <= 0) {
       beep(780, 0.25);
-      if (facialEjIdx < facialActual.ejercicios.length - 1) {
-        facialEjIdx++;
-        cargarPasoFacial();
-      } else {
-        clearInterval(facialInt); facialInt = null;
-        alert('¡Rutina facial completada! Valórala abajo para guardarla.');
-      }
+      if (facialEjIdx < facialActual.ejercicios.length - 1) { facialEjIdx++; cargarPasoFacial(); }
+      else { clearInterval(facialInt); facialInt = null; alert('¡Rutina facial completada! Valórala abajo para guardarla.'); }
     }
   }, 1000);
 }
 
-function repetirEjercicioFacial() {
-  clearInterval(facialInt); facialInt = null;
-  cargarPasoFacial();
-  toggleTimerFacial();
-}
+function repetirEjercicioFacial() { clearInterval(facialInt); facialInt = null; cargarPasoFacial(); toggleTimerFacial(); }
 
 function guardarSesionFacial() {
   if (!facialActual) return;
   const db = cargarDB();
   db.sesiones.unshift({
     id: Date.now(), fecha: hoyISO(), disciplina: 'Yoga y Estilismo Facial',
-    nombre: facialActual.titulo, minutos: facialActual.ejercicios.length, volumen: 0,
-    musculos: { 'Core / Facial / Cuello': facialActual.ejercicios.length },
+    nombre: facialActual.titulo, minutos: facialActual.ejercicios.length, volumen: 0, seriesTotal: facialActual.ejercicios.length,
+    musculos: { 'Cuello / Facial': facialActual.ejercicios.length },
     valoracion: document.getElementById('fac-stars').value,
     notas: document.getElementById('fac-nota').value.trim()
   });
@@ -875,10 +1573,11 @@ function guardarSesionDisciplina() {
   db.sesiones.unshift({
     id: Date.now(), fecha: hoyISO(), disciplina: disciplinaActual, nombre,
     minutos: Number(document.getElementById('ej-minutos').value) || 10,
-    volumen: modo === 'tiempo' ? 0 : series * reps * peso * (modo === 'unilateral' ? 2 : 1),
+    volumen: modo === 'tiempo' ? 0 : series * reps * peso,
+    seriesTotal: series, mejorPeso: peso, mejorReps: reps,
     musculos: { [musculo]: series },
     valoracion: document.getElementById('ej-valoracion').value,
-    notas: `${modo} · ${series}x${reps} · ${document.getElementById('ej-notas').value.trim()}`
+    notas: `${series}x${reps}${peso ? ' · ' + peso + 'kg' : ''} · ${document.getElementById('ej-notas').value.trim()}`
   });
   guardarDB(db);
   document.getElementById('ej-nombre').value = '';
@@ -960,7 +1659,7 @@ function renderDisciplina() {
 }
 
 // ==========================================
-// RESPIRACIÓN, WIM HOF Y APNEA
+// RESPIRACIÓN CON DOBLE RELOJ (FASE INDEPENDIENTE + TOTAL ARRIBA)
 // ==========================================
 function cambiarModoMente(modo) {
   ['respirar', 'wimhof', 'apnea'].forEach(m => {
@@ -977,6 +1676,7 @@ function configurarResp(i, h1, o, h2, titulo) {
   document.getElementById('r-out').value = o;
   document.getElementById('r-hold2').value = h2;
   document.getElementById('breath-phase-label').textContent = titulo;
+  document.getElementById('breath-timer-big').innerHTML = `0 <span class="timer-sub">/ ${i} s</span>`;
   dibujarGraficoLinea(0);
 }
 
@@ -987,17 +1687,22 @@ function dibujarGraficoLinea(progreso = 0) {
   const w = canvas.width, h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
-  const pts = [
-    { x: 35, y: h - 32 }, { x: w * 0.28, y: 32 },
-    { x: w * 0.52, y: 32 }, { x: w * 0.76, y: h - 32 }, { x: w - 35, y: h - 32 }
-  ];
+  const tIn = Math.max(0, Number(document.getElementById('r-in')?.value) || 0);
+  const tH1 = Math.max(0, Number(document.getElementById('r-hold1')?.value) || 0);
+  const tOut = Math.max(0, Number(document.getElementById('r-out')?.value) || 0);
+  const tH2 = Math.max(0, Number(document.getElementById('r-hold2')?.value) || 0);
 
-  ctx.fillStyle = '#64748b';
-  ctx.font = 'bold 12px sans-serif';
-  ctx.fillText('INSPIRAR', 60, h * 0.55);
-  ctx.fillText('MANTENER', w * 0.35, 22);
-  ctx.fillText('ESPIRAR', w * 0.65, h * 0.55);
-  ctx.fillText('VACÍO', w * 0.83, h - 12);
+  // Construir puntos dinámicos saltando las fases con duración 0
+  const xStart = 35, xEnd = w - 35, yBot = h - 32, yTop = 32;
+  const total = Math.max(1, tIn + tH1 + tOut + tH2);
+  const span = xEnd - xStart;
+
+  const pts = [{ x: xStart, y: yBot }];
+  let xAcc = xStart;
+  if (tIn > 0) { xAcc += span * (tIn / total); pts.push({ x: xAcc, y: yTop }); }
+  if (tH1 > 0) { xAcc += span * (tH1 / total); pts.push({ x: xAcc, y: yTop }); }
+  if (tOut > 0) { xAcc += span * (tOut / total); pts.push({ x: xAcc, y: yBot }); }
+  if (tH2 > 0) { xAcc += span * (tH2 / total); pts.push({ x: xAcc, y: yBot }); }
 
   ctx.strokeStyle = '#334155';
   ctx.lineWidth = 6;
@@ -1008,23 +1713,23 @@ function dibujarGraficoLinea(progreso = 0) {
   pts.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
   ctx.stroke();
 
-  let px = pts[0].x, py = pts[0].y;
-  if (progreso < 0.25) {
-    const t = progreso / 0.25;
-    px = pts[0].x + (pts[1].x - pts[0].x) * t;
-    py = pts[0].y + (pts[1].y - pts[0].y) * t;
-  } else if (progreso < 0.50) {
-    const t = (progreso - 0.25) / 0.25;
-    px = pts[1].x + (pts[2].x - pts[1].x) * t;
-    py = pts[1].y;
-  } else if (progreso < 0.75) {
-    const t = (progreso - 0.50) / 0.25;
-    px = pts[2].x + (pts[3].x - pts[2].x) * t;
-    py = pts[2].y + (pts[3].y - pts[2].y) * t;
+  // Posición exacta de la bola en función del progreso global del ciclo [0..1]
+  const posSeg = progreso * total;
+  let px = xStart, py = yBot;
+  if (posSeg <= tIn && tIn > 0) {
+    const f = posSeg / tIn;
+    px = xStart + span * (posSeg / total);
+    py = yBot - (yBot - yTop) * f;
+  } else if (posSeg <= tIn + tH1 && tH1 > 0) {
+    px = xStart + span * (posSeg / total);
+    py = yTop;
+  } else if (posSeg <= tIn + tH1 + tOut && tOut > 0) {
+    const f = (posSeg - tIn - tH1) / tOut;
+    px = xStart + span * (posSeg / total);
+    py = yTop + (yBot - yTop) * f;
   } else {
-    const t = (progreso - 0.75) / 0.25;
-    px = pts[3].x + (pts[4].x - pts[3].x) * t;
-    py = pts[3].y;
+    px = xStart + span * (posSeg / total);
+    py = yBot;
   }
 
   ctx.shadowColor = '#38bdf8';
@@ -1036,7 +1741,6 @@ function dibujarGraficoLinea(progreso = 0) {
   ctx.shadowBlur = 0;
 }
 
-let lastPhaseIdx = -1;
 function toggleRespiracion() {
   const btn = document.getElementById('btn-breath-start');
   if (breathRunning) {
@@ -1045,32 +1749,59 @@ function toggleRespiracion() {
     btn.textContent = '▶ COMENZAR';
     return;
   }
-  const tIn = Number(document.getElementById('r-in').value) || 4;
-  const tH1 = Number(document.getElementById('r-hold1').value) || 0;
-  const tOut = Number(document.getElementById('r-out').value) || 4;
-  const tH2 = Number(document.getElementById('r-hold2').value) || 0;
-  const ciclo = tIn + tH1 + tOut + tH2;
+
+  const tIn = Math.max(0, Number(document.getElementById('r-in').value) || 0);
+  const tH1 = Math.max(0, Number(document.getElementById('r-hold1').value) || 0);
+  const tOut = Math.max(0, Number(document.getElementById('r-out').value) || 0);
+  const tH2 = Math.max(0, Number(document.getElementById('r-hold2').value) || 0);
+
+  const fases = [
+    { key: 'in', label: '⬆️ INSPIRAR', dur: tIn, freq: 520 },
+    { key: 'h1', label: '➡️ MANTENER AIRE', dur: tH1, freq: 450 },
+    { key: 'out', label: '⬇️ ESPIRAR', dur: tOut, freq: 380 },
+    { key: 'h2', label: '➡️ MANTENER VACÍO', dur: tH2, freq: 420 }
+  ].filter(f => f.dur > 0);
+
+  if (!fases.length) return alert('Configura al menos 1 segundo en Inspirar o Espirar.');
+  const ciclo = fases.reduce((a, f) => a + f.dur, 0);
 
   breathRunning = true;
   breathStartTs = performance.now();
-  lastPhaseIdx = -1;
+  lastBreathPhaseKey = '';
+  breathLastSecElapsed = 0;
   btn.textContent = '⏹ DETENER';
 
   function loop(now) {
     if (!breathRunning) return;
     const elapsed = (now - breathStartTs) / 1000;
+    breathLastSecElapsed = elapsed;
     const pos = elapsed % ciclo;
-    let fase = '', prog = 0, pIdx = 0;
 
-    if (pos < tIn) { fase = '⬆️ INSPIRAR (Sube)'; prog = (pos / tIn) * 0.25; pIdx = 0; }
-    else if (pos < tIn + tH1) { fase = '➡️ MANTENER AIRE (Recta)'; prog = 0.25 + ((pos - tIn) / (tH1 || 1)) * 0.25; pIdx = 1; }
-    else if (pos < tIn + tH1 + tOut) { fase = '⬇️ ESPIRAR (Baja)'; prog = 0.50 + ((pos - tIn - tH1) / tOut) * 0.25; pIdx = 2; }
-    else { fase = '➡️ MANTENER VACÍO'; prog = 0.75 + ((pos - tIn - tH1 - tOut) / (tH2 || 1)) * 0.25; pIdx = 3; }
+    let acc = 0;
+    let actual = fases[0];
+    let segEnFase = 0;
+    for (const f of fases) {
+      if (pos < acc + f.dur) {
+        actual = f;
+        segEnFase = pos - acc;
+        break;
+      }
+      acc += f.dur;
+    }
 
-    if (pIdx !== lastPhaseIdx) { beep(pIdx === 0 ? 520 : (pIdx === 2 ? 380 : 450), 0.08); lastPhaseIdx = pIdx; }
-    document.getElementById('breath-phase-label').textContent = fase;
-    document.getElementById('breath-timer-big').textContent = fmtMMSS(elapsed);
-    dibujarGraficoLinea(prog);
+    if (actual.key !== lastBreathPhaseKey) {
+      beep(actual.freq, 0.09);
+      lastBreathPhaseKey = actual.key;
+    }
+
+    // Reloj de fase: cuenta 1, 2, ..., dur
+    const cuentaFase = Math.min(actual.dur, Math.floor(segEnFase) + 1);
+    document.getElementById('breath-phase-label').textContent = actual.label;
+    document.getElementById('breath-timer-big').innerHTML = `${cuentaFase} <span class="timer-sub">/ ${actual.dur} s</span>`;
+    // Contador total arriba
+    document.getElementById('breath-total-pill').textContent = `⏱ Total: ${fmtMMSS(elapsed)}`;
+
+    dibujarGraficoLinea(pos / ciclo);
     breathRaf = requestAnimationFrame(loop);
   }
   breathRaf = requestAnimationFrame(loop);
@@ -1078,12 +1809,14 @@ function toggleRespiracion() {
 
 function guardarSesionMente(nombre) {
   const db = cargarDB();
+  const mins = Math.max(1, Math.round(breathLastSecElapsed / 60) || 5);
   db.sesiones.unshift({
     id: Date.now(), fecha: hoyISO(), disciplina: 'Respiración y Apnea',
-    nombre, minutos: 5, volumen: 0, musculos: { General: 1 }, notas: 'Sesión completada'
+    nombre, minutos: mins, volumen: 0, seriesTotal: 1, musculos: { 'Movilidad / Fascia': 1 },
+    notas: `Sesión completada (${fmtMMSS(breathLastSecElapsed || mins * 60)})`
   });
   guardarDB(db);
-  alert('Sesión registrada.');
+  alert('Sesión registrada en tu Contador Diario.');
 }
 
 function accionWimHof() {
@@ -1192,7 +1925,7 @@ function marcarGanasRespirar() { apneaGanas.push(document.getElementById('apnea-
 function detenerTablaApnea() { clearInterval(apneaInt); document.getElementById('apnea-runner').style.display = 'none'; }
 
 // ==========================================
-// AGENDA CON CALENDARIO, "HECHO EN EL DÍA", DIARIO Y BIBLIOTECA
+// AGENDA, CONTADOR DIARIO (HECHO HOY), DIARIO Y LIBROS
 // ==========================================
 function mostrarSubDiario(cual) {
   ['agenda', 'hecho', 'diario', 'bib'].forEach(p => {
@@ -1259,13 +1992,10 @@ function guardarRecordatorio() {
   if (!texto) return alert('Escribe una cita o tarea para la agenda.');
   const db = cargarDB();
   db.agenda.unshift({
-    id: Date.now(),
-    fecha: fechaAgendaSel,
+    id: Date.now(), fecha: fechaAgendaSel,
     hora: document.getElementById('ag-hora').value || '',
     categoria: document.getElementById('ag-cat').value,
-    texto,
-    nota: document.getElementById('ag-nota').value.trim(),
-    hecho: false
+    texto, nota: document.getElementById('ag-nota').value.trim(), hecho: false
   });
   guardarDB(db);
   document.getElementById('ag-texto').value = '';
@@ -1289,6 +2019,7 @@ function eliminarRecordatorio(id) {
   guardarDB(db);
   renderCalendarioAgenda();
   renderAgenda();
+  renderResumenDiaCompleto();
 }
 
 function renderAgenda() {
@@ -1316,24 +2047,31 @@ function renderResumenDiaCompleto() {
   const tareasHechas = db.agenda.filter(a => a.fecha === fechaAgendaSel && a.hecho);
   const diarios = db.diario.filter(d => d.fecha === fechaAgendaSel);
 
-  let bloques = [];
+  const minDia = sesiones.reduce((a, s) => a + (Number(s.minutos) || 0), 0);
+  const volDia = sesiones.reduce((a, s) => a + (Number(s.volumen) || 0), 0);
+  document.getElementById('diario-contador-kpis').innerHTML = `
+    <div class="kpi-box"><strong>${sesiones.length}</strong><small>Ejercicios día</small></div>
+    <div class="kpi-box"><strong>${minDia} min</strong><small>Tiempo día</small></div>
+    <div class="kpi-box"><strong>${Math.round(volDia)} kg</strong><small>Volumen día</small></div>
+  `;
 
+  const bloques = [];
   sesiones.forEach(s => {
     bloques.push(`
       <div class="item-row">
-        <div>
+        <div style="flex:1;">
           <span class="badge-blue">🏋️ ${s.disciplina}</span>
           <div style="margin-top:0.25rem;"><strong>${s.nombre}</strong></div>
           <small class="muted">${s.minutos} min ${s.volumen ? '· ' + Math.round(s.volumen) + ' kg' : ''} ${s.notas ? '· ' + s.notas : ''}</small>
         </div>
-        <button class="btn-ghost-sm" onclick="borrarAsientoSesion(${s.id})" title="Borrar asiento">🗑</button>
+        <button class="btn-ghost-sm" onclick="borrarAsientoSesion(${s.id})" title="Borrar ejercicio">🗑</button>
       </div>`);
   });
 
   tareasHechas.forEach(t => {
     bloques.push(`
       <div class="item-row">
-        <div>
+        <div style="flex:1;">
           <span class="badge-blue" style="background:#dcfce7; color:#166534;">✅ Agenda (${t.categoria || 'Tarea'})</span>
           <div style="margin-top:0.25rem;"><strong>${t.texto}</strong> ${t.hora ? `(${t.hora})` : ''}</div>
           ${t.nota ? `<small class="muted">${t.nota}</small>` : ''}
@@ -1355,7 +2093,7 @@ function renderResumenDiaCompleto() {
 
   document.getElementById('resumen-dia-completo').innerHTML = bloques.length
     ? bloques.join('')
-    : `<p class="muted">Todavía no hay actividades completadas ni tareas marcadas el <strong>${fechaAgendaSel}</strong>.</p>`;
+    : `<p class="muted">Todavía no hay ejercicios realizados ni tareas marcadas el <strong>${fechaAgendaSel}</strong>.</p>`;
 }
 
 function guardarDiario() {
@@ -1415,7 +2153,7 @@ function renderBiblioteca() {
 }
 
 // ==========================================
-// PÍLDORAS, INFORME, VOZ Y CARRUSELES PC
+// PÍLDORAS, INFORME GLOBAL (CON TIEMPOS SEMANA/MES/TOTAL), VOZ Y CARRUSELES
 // ==========================================
 function abrirModalPill() { document.getElementById('modal-pill').style.display = 'flex'; }
 function cerrarModalPill() { document.getElementById('modal-pill').style.display = 'none'; }
@@ -1431,8 +2169,8 @@ function guardarPill() {
   const db = cargarDB();
   db.sesiones.unshift({
     id: Date.now(), fecha: hoyISO(), disciplina: 'Píldora Rápida',
-    nombre: `${reps} ${nombre}`, minutos: min, volumen: 0,
-    musculos: { 'Pierna Anterior': 1 }, notas: 'Descanso en el trabajo'
+    nombre: `${reps} ${nombre}`, minutos: min, volumen: 0, seriesTotal: 1,
+    musculos: { 'Pierna Anterior': 1 }, notas: 'Descanso rápido'
   });
   guardarDB(db);
   cerrarModalPill();
@@ -1452,13 +2190,33 @@ function guardarPeso() {
 
 function renderInforme() {
   const db = cargarDB();
-  const totalMin = db.sesiones.reduce((a, s) => a + (Number(s.minutos) || 0), 0);
-  const totalVol = db.sesiones.reduce((a, s) => a + (Number(s.volumen) || 0), 0);
+  const ahora = new Date();
+  const diaSem = ahora.getDay();
+  const inicioSem = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - (diaSem === 0 ? 6 : diaSem - 1));
+
+  let minSemana = 0, minMes = 0, minTotal = 0, totalVol = 0;
+  db.sesiones.forEach(s => {
+    const mins = Number(s.minutos) || 0;
+    minTotal += mins;
+    totalVol += Number(s.volumen) || 0;
+    if (s.fecha) {
+      const [y, m, d] = s.fecha.split('-').map(Number);
+      const f = new Date(y, m - 1, d);
+      if (f >= inicioSem && f <= ahora) minSemana += mins;
+      if (y === ahora.getFullYear() && (m - 1) === ahora.getMonth()) minMes += mins;
+    }
+  });
+
+  document.getElementById('inf-tiempos-resumen').innerHTML = `
+    <div class="kpi-box"><strong>${fmtHorasMin(minSemana)}</strong><small>Esta semana</small></div>
+    <div class="kpi-box"><strong>${fmtHorasMin(minMes)}</strong><small>Este mes</small></div>
+    <div class="kpi-box"><strong>${fmtHorasMin(minTotal)}</strong><small>Total acumulado</small></div>
+  `;
 
   document.getElementById('inf-kpis').innerHTML = `
-    <div class="kpi-box"><strong>${db.sesiones.length}</strong><small>Asientos</small></div>
-    <div class="kpi-box"><strong>${totalMin}</strong><small>Tiempo (min)</small></div>
-    <div class="kpi-box"><strong>${totalVol > 1000 ? (totalVol / 1000).toFixed(1) + 'K' : Math.round(totalVol)}</strong><small>Volumen (kg)</small></div>
+    <div class="kpi-box"><strong>${db.sesiones.length}</strong><small>Asientos totales</small></div>
+    <div class="kpi-box"><strong>${db.catalogoEjercicios.length}</strong><small>Ejercicios</small></div>
+    <div class="kpi-box"><strong>${totalVol > 1000 ? (totalVol / 1000).toFixed(1) + 'K' : Math.round(totalVol)} kg</strong><small>Volumen total</small></div>
   `;
 
   const dias = [];
@@ -1485,17 +2243,17 @@ function renderInforme() {
     if (!el) return;
     el.setAttribute('fill', n >= 8 ? '#1d4ed8' : (n >= 3 ? '#60a5fa' : (n > 0 ? '#93c5fd' : '#cbd5e1')));
   };
-  pintarZona('mz-empuje', mCount['Empuje'] || 0);
+  pintarZona('mz-empuje', (mCount['Empuje'] || 0) + (mCount['Hombro'] || 0));
   pintarZona('mz-traccion', mCount['Tracción'] || 0);
-  pintarZona('mz-core', mCount['Core / Facial / Cuello'] || 0);
+  pintarZona('mz-core', (mCount['Abdominales / Core'] || 0) + (mCount['Core / Facial / Cuello'] || 0));
   pintarZona('mz-pierna-ant', mCount['Pierna Anterior'] || 0);
   pintarZona('mz-pierna-ant2', mCount['Pierna Anterior'] || 0);
-  pintarZona('mz-posterior', mCount['Cadena Posterior'] || 0);
+  pintarZona('mz-posterior', (mCount['Cadena Posterior'] || 0) + (mCount['Glúteos'] || 0));
 
-  const emp = mCount['Empuje'] || 0, trac = mCount['Tracción'] || 0, post = mCount['Cadena Posterior'] || 0;
+  const emp = mCount['Empuje'] || 0, trac = mCount['Tracción'] || 0, post = (mCount['Cadena Posterior'] || 0) + (mCount['Glúteos'] || 0);
   let msg = '✅ Buen equilibrio general entre grupos musculares.';
-  if (emp > trac + 4) msg = `⚠️ Más Empuje (${emp} series) que Tracción (${trac}). Sugerencia: añade Remo sentado o Tirón frontal.`;
-  else if (post < 3 && (mCount['Pierna Anterior'] || 0) > 4) msg = `⚠️ Pierna anterior muy activa frente a Cadena Posterior (${post}). Sugerencia: añade peso muerto rumano.`;
+  if (emp > trac + 4) msg = `⚠️ Más Empuje (${emp} series) que Tracción (${trac}). Sugerencia: añade Remo o Tirón.`;
+  else if (post < 3 && (mCount['Pierna Anterior'] || 0) > 4) msg = `⚠️ Pierna anterior muy activa frente a Cadena Posterior (${post}). Sugerencia: añade peso muerto rumano o hip thrust.`;
   document.getElementById('equilibrio-box').innerHTML = msg;
 
   const pesos = db.pesos || [];
