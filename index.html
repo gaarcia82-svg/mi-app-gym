@@ -654,7 +654,58 @@
             </select>
             <input type="number" id="ej-series" placeholder="Series / Rondas" value="3" />
             <input type="number" id="ej-reps" placeholder="Reps o Segundos" value="60" />
-            <input type="number" id="ej-
+            <input type="number" id="ej-peso" placeholder="Peso Kg (0 si corporal)" value="0" />
+            <input type="number" id="ej-minutos" placeholder="Duración total (min)" value="15" />
+            <select id="ej-musculo"></select>
+            <select id="ej-valoracion">
+              <option value="5">⭐⭐⭐⭐⭐ Excelente</option>
+              <option value="4">⭐⭐⭐⭐ Muy bien</option>
+              <option value="3">⭐⭐⭐ Normal</option>
+              <option value="2">⭐⭐ A mejorar</option>
+            </select>
+          </div>
+          <div class="voice-row">
+            <input type="text" id="ej-notas" placeholder="Notas técnicas, sensaciones..." />
+            <button class="btn-mic" onclick="dictarPorVoz('ej-notas')">🎤</button>
+          </div>
+          <button class="btn-primary-full" onclick="guardarSesionDisciplina()">GUARDAR EN HISTORIAL</button>
+
+          <h3 class="mt-2">Últimos Registros (Pulsa 🗑 para borrar)</h3>
+          <div id="disc-historial" class="list-stack"></div>
+        </div>
+      </div>
+
+      <!-- PANEL APRENDER / VÍDEOS -->
+      <div id="disc-panel-aprender" style="display:none;">
+        <div id="clip-player-card" class="card" style="display:none;">
+          <div class="flex-between mb-1">
+            <strong id="clip-player-title">Reproduciendo clip...</strong>
+            <button class="btn-ghost-sm" onclick="cerrarReproductorClip()">Cerrar ✕</button>
+          </div>
+          <video id="video-player" controls playsinline style="width:100%; border-radius:12px; background:#000; max-height:320px;"></video>
+          <p class="muted mt-1" id="clip-player-meta"></p>
+        </div>
+
+        <div class="card">
+          <h3>Añadir Vídeo Educativo o Clip por Tiempo</h3>
+          <div class="form-grid">
+            <input type="text" id="vid-titulo" placeholder="Título de la lección o ejercicio" />
+            <input type="text" id="vid-materia" placeholder="Materia / Tema" />
+            <input type="text" id="vid-ruta" placeholder="Archivo local o URL" />
+            <input type="text" id="vid-inicio" placeholder="Inicio clip (mm:ss) ej. 00:30" />
+            <input type="text" id="vid-fin" placeholder="Fin clip (mm:ss) ej. 01:45" />
+          </div>
+          <div class="voice-row">
+            <input type="text" id="vid-notas" placeholder="Puntos clave a recordar..." />
+            <button class="btn-mic" onclick="dictarPorVoz('vid-notas')">🎤</button>
+          </div>
+          <button class="btn-primary-full" onclick="guardarRecursoVideo()">+ GUARDAR VÍDEO / CLIP</button>
+
+          <h3 class="mt-2">Biblioteca Educativa de esta Disciplina</h3>
+          <div id="disc-videos-lista" class="list-stack"></div>
+        </div>
+      </div>
+    </section>
             <!-- =====================================================================
          PESTALLA 2E: MÓDULO COMPLETO BJJ (NIÑO DE RIVERA, ZFIGHT DÉNIA, REELS, DIARIO)
          ===================================================================== -->
