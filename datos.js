@@ -1,19 +1,28 @@
-const DB_KEY = 'MiAppGym_Pro_v4';
+const DB_KEY = 'MiAppGym_Pro_v5';
 const FIREBASE_URL = "https://miappgym-392ec-default-rtdb.europe-west1.firebasedatabase.app";
-const CLAVE_SECRETA = "1882"; // Debe coincidir exactamente con las Reglas de tu Firebase
+const CLAVE_SECRETA = "1882";
+
+const DEFAULT_GRUPOS = [
+  'Empuje',
+  'Tracción',
+  'Pierna Anterior',
+  'Cadena Posterior',
+  'Core / Facial / Cuello',
+  'General'
+];
 
 const DEFAULT_EJERCICIOS = [
-  { id: 'ej-1', nombre: 'Sentadilla · Barra de pesas', disciplina: 'Hipertrofia', musculo: 'Pierna Anterior', modo: 'bilateral', notas: 'Espalda neutra, bajar controlado.' },
-  { id: 'ej-2', nombre: 'Press de banca · Barra de pesas', disciplina: 'Hipertrofia', musculo: 'Empuje', modo: 'bilateral', notas: 'Escápulas retraídas.' },
-  { id: 'ej-3', nombre: 'Remo sentado (Agarre ancho) · Cable', disciplina: 'Hipertrofia', musculo: 'Tracción', modo: 'bilateral', notas: 'Tirar hacia el esternón.' },
-  { id: 'ej-4', nombre: 'Zancada · Mancuerna (Por lado)', disciplina: 'Hipertrofia', musculo: 'Pierna Anterior', modo: 'unilateral', notas: 'Rodilla estable, torso erguido.' },
-  { id: 'ej-5', nombre: 'Tirón frontal · Cable', disciplina: 'Hipertrofia', musculo: 'Tracción', modo: 'bilateral', notas: 'Codos hacia abajo y atrás.' },
-  { id: 'ej-6', nombre: 'Peso muerto rumano · Mancuernas', disciplina: 'Hipertrofia', musculo: 'Cadena Posterior', modo: 'bilateral', notas: 'Bisagra de cadera, tensión en isquios.' },
-  { id: 'ej-7', nombre: 'Plancha Isométrica', disciplina: 'Hipertrofia', musculo: 'Core / Facial / Cuello', modo: 'tiempo', notas: 'Abdomen activo sin hundir lumbar.' },
-  { id: 'ej-8', nombre: '90/90 Cadera (Por lado)', disciplina: 'Movilidad y Estiramientos', musculo: 'General', modo: 'unilateral', notas: 'Rotación interna y externa suave.' },
-  { id: 'ej-9', nombre: 'Rodillo Miofascial Dorsal y Lumbar', disciplina: 'Liberación Miofascial', musculo: 'Tracción', modo: 'tiempo', notas: 'Pasadas lentas respirando profundo.' },
-  { id: 'ej-10', nombre: 'Giro de lengua y contorno mandibular', disciplina: 'Yoga y Estilismo Facial', musculo: 'Core / Facial / Cuello', modo: 'tiempo', notas: '10 giros a cada lado sin tensar cuello.' },
-  { id: 'ej-11', nombre: 'Asalto Técnico / Sparring', disciplina: 'BJJ', musculo: 'General', modo: 'tiempo', notas: 'Control de respiración y postura.' }
+  { id: 'ej-1', nombre: 'Sentadilla · Barra de pesas', disciplina: 'Hipertrofia', musculo: 'Pierna Anterior', modo: 'bilateral', notas: 'Espalda neutra, bajar controlado.', img1: '', img2: '' },
+  { id: 'ej-2', nombre: 'Press de banca · Barra de pesas', disciplina: 'Hipertrofia', musculo: 'Empuje', modo: 'bilateral', notas: 'Escápulas retraídas.', img1: '', img2: '' },
+  { id: 'ej-3', nombre: 'Remo sentado (Agarre ancho) · Cable', disciplina: 'Hipertrofia', musculo: 'Tracción', modo: 'bilateral', notas: 'Tirar hacia el esternón.', img1: '', img2: '' },
+  { id: 'ej-4', nombre: 'Zancada · Mancuerna (Por lado)', disciplina: 'Hipertrofia', musculo: 'Pierna Anterior', modo: 'unilateral', notas: 'Rodilla estable, torso erguido.', img1: '', img2: '' },
+  { id: 'ej-5', nombre: 'Tirón frontal · Cable', disciplina: 'Hipertrofia', musculo: 'Tracción', modo: 'bilateral', notas: 'Codos hacia abajo y atrás.', img1: '', img2: '' },
+  { id: 'ej-6', nombre: 'Peso muerto rumano · Mancuernas', disciplina: 'Hipertrofia', musculo: 'Cadena Posterior', modo: 'bilateral', notas: 'Bisagra de cadera, tensión en isquios.', img1: '', img2: '' },
+  { id: 'ej-7', nombre: 'Plancha Isométrica', disciplina: 'Hipertrofia', musculo: 'Core / Facial / Cuello', modo: 'tiempo', notas: 'Abdomen activo sin hundir lumbar.', img1: '', img2: '' },
+  { id: 'ej-8', nombre: '90/90 Cadera (Por lado)', disciplina: 'Movilidad y Estiramientos', musculo: 'General', modo: 'unilateral', notas: 'Rotación interna y externa suave.', img1: '', img2: '' },
+  { id: 'ej-9', nombre: 'Rodillo Miofascial Dorsal y Lumbar', disciplina: 'Liberación Miofascial', musculo: 'Tracción', modo: 'tiempo', notas: 'Pasadas lentas respirando profundo.', img1: '', img2: '' },
+  { id: 'ej-10', nombre: 'Giro de lengua y contorno mandibular', disciplina: 'Yoga y Estilismo Facial', musculo: 'Core / Facial / Cuello', modo: 'tiempo', notas: '10 giros a cada lado sin tensar cuello.', img1: '', img2: '' },
+  { id: 'ej-11', nombre: 'Asalto Técnico / Sparring', disciplina: 'BJJ', musculo: 'General', modo: 'tiempo', notas: 'Control de respiración y postura.', img1: '', img2: '' }
 ];
 
 const DEFAULT_RUTINAS = [
@@ -78,6 +87,7 @@ const DEFAULT_STATE = {
   _ultimaActualizacion: 0,
   tema: 'light',
   apneaPB: 30,
+  gruposMusculares: DEFAULT_GRUPOS,
   catalogoEjercicios: DEFAULT_EJERCICIOS,
   rutinas: DEFAULT_RUTINAS,
   sesiones: [],
@@ -87,6 +97,21 @@ const DEFAULT_STATE = {
   biblioteca: [],
   pesos: [{ fecha: new Date().toISOString().slice(0, 10), kg: 84.0 }]
 };
+
+function normalizarTexto(txt) {
+  return String(txt || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function coincideBusqueda(textoObjetivo, consulta) {
+  const q = normalizarTexto(consulta);
+  if (!q) return true;
+  const target = normalizarTexto(textoObjetivo);
+  return q.split(/\s+/).every(palabra => target.includes(palabra));
+}
 
 function hoyISO() {
   const d = new Date();
@@ -104,6 +129,7 @@ function cargarDB() {
     return {
       ...DEFAULT_STATE,
       ...parsed,
+      gruposMusculares: Array.isArray(parsed.gruposMusculares) && parsed.gruposMusculares.length ? parsed.gruposMusculares : DEFAULT_GRUPOS,
       catalogoEjercicios: Array.isArray(parsed.catalogoEjercicios) && parsed.catalogoEjercicios.length ? parsed.catalogoEjercicios : DEFAULT_EJERCICIOS,
       rutinas: Array.isArray(parsed.rutinas) && parsed.rutinas.length ? parsed.rutinas : DEFAULT_RUTINAS,
       sesiones: Array.isArray(parsed.sesiones) ? parsed.sesiones : [],
@@ -208,6 +234,13 @@ function exportarWord() {
   const totalMin = filtradas.reduce((a, b) => a + (Number(b.minutos) || 0), 0);
   const totalVol = filtradas.reduce((a, b) => a + (Number(b.volumen) || 0), 0);
 
+  const filasHtml = filtradas.map(s => {
+    const mins = Number(s.minutos) || 0;
+    const vol = Math.round(Number(s.volumen) || 0);
+    const notas = s.notas || '';
+    return `<tr><td>${s.fecha}</td><td>${s.disciplina}</td><td>${s.nombre}</td><td>${mins}</td><td>${vol}</td><td>${notas}</td></tr>`;
+  }).join('');
+
   const html = `
     <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
     <head><meta charset='utf-8'><title>Informe MiAppGym</title></head>
@@ -217,11 +250,7 @@ function exportarWord() {
       <p><strong>Sesiones:</strong> ${filtradas.length} &nbsp;|&nbsp; <strong>Tiempo total:</strong> ${totalMin} min &nbsp;|&nbsp; <strong>Volumen movido:</strong> ${Math.round(totalVol)} kg</p>
       <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse; width:100%; font-size:12px;">
         <tr style="background:#eff6ff;"><th>Fecha</th><th>Disciplina</th><th>Actividad / Rutina</th><th>Min</th><th>Volumen (kg)</th><th>Notas</th></tr>
-        ${filtradas.map(s => `
-          <tr>
-            <td>${s.fecha}</td><td>${s.disciplina}</td><td>${s.nombre}</td>
-            <td>${s.minutos || 0}</td><td>${Math.round(s.volumen || 0)}</td><td>${s.notas || ''}</td>
-          </tr>`).join('')}
+        ${filasHtml}
       </table>
     </body></html>`;
 

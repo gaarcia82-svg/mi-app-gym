@@ -1,4 +1,4 @@
-const CACHE_NAME = 'miappgym-v4';
+const CACHE_NAME = 'miappgym-v5';
 const ASSETS = ['./', './index.html', './estilos.css', './datos.js', './app.js', './manifest.json'];
 
 self.addEventListener('install', (e) => {

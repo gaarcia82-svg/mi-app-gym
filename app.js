@@ -9,6 +9,8 @@ let liveSeconds = 0;
 let restTimerInt = null;
 let restSeconds = 0;
 
+let ejercicioSeleccionadoId = null;
+
 let disciplinaActual = '';
 let tipoDisciplinaActual = 'general';
 
@@ -37,7 +39,6 @@ let whRondas = [];
 let apneaInt = null;
 let apneaGanas = [];
 
-// Estado Agenda
 let fechaAgendaSel = hoyISO();
 let mesAgendaVista = new Date();
 
@@ -90,16 +91,40 @@ function toggleTema() {
   aplicarTema();
 }
 
+function poblarSelectoresGrupos() {
+  const db = cargarDB();
+  const grupos = db.gruposMusculares || DEFAULT_GRUPOS;
+
+  const filtro = document.getElementById('cat-filtro-musculo');
+  if (filtro) {
+    const valAnt = filtro.value;
+    filtro.innerHTML = `<option value="">Todos los grupos / zonas</option>` +
+      grupos.map(g => `<option value="${g}">${g}</option>`).join('');
+    filtro.value = valAnt;
+  }
+
+  ['cat-ej-musculo', 'ej-musculo'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (sel) {
+      const valAnt = sel.value;
+      sel.innerHTML = grupos.map(g => `<option value="${g}">${g}</option>`).join('');
+      if (grupos.includes(valAnt)) sel.value = valAnt;
+    }
+  });
+}
+
 function refrescarVistaActual() {
+  poblarSelectoresGrupos();
   if (vistaActual === 'inicio') renderInicio();
   if (vistaActual === 'rutina-detalle') abrirRutinaDetalle(rutinaActivaId);
-  if (vistaActual === 'catalogo-ejercicios') renderCatalogoEjercicios();
+  if (vistaActual === 'catalogo-ejercicios') { renderCatalogoEjercicios(); renderGruposMusculares(); }
   if (vistaActual === 'diario') { renderCalendarioAgenda(); renderAgenda(); renderResumenDiaCompleto(); renderDiario(); renderBiblioteca(); }
   if (vistaActual === 'informe') renderInforme();
 }
 
 function navegar(vista) {
   vistaActual = vista;
+  poblarSelectoresGrupos();
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const target = document.getElementById(`view-${vista}`);
   if (target) target.classList.add('active');
@@ -120,56 +145,235 @@ function renderInicio() {
   const totalMin = db.sesiones.reduce((a, s) => a + (Number(s.minutos) || 0), 0);
   const totalVol = db.sesiones.reduce((a, s) => a + (Number(s.volumen) || 0), 0);
   document.getElementById('hero-stats').innerHTML = `
-    <div><strong>${db.sesiones.length}</strong><span>Sesiones</span></div>
+    <div><strong>${db.sesiones.length}</strong><span>Asientos</span></div>
     <div><strong>${totalMin} min</strong><span>Tiempo</span></div>
     <div><strong>${totalVol > 1000 ? (totalVol / 1000).toFixed(1) + 'K' : Math.round(totalVol)} kg</strong><span>Volumen</span></div>
   `;
 }
 
 // ==========================================
-// CATÁLOGO / LISTA DE EJERCICIOS
+// CATÁLOGO DE EJERCICIOS (2 FOTOS, REALIZAR SUELTO, GRUPOS EDITABLES)
 // ==========================================
 function abrirCatalogoEjercicios() {
+  poblarSelectoresGrupos();
   navegar('catalogo-ejercicios');
+  cambiarSubtabCatalogo('ej');
   renderCatalogoEjercicios();
+  renderGruposMusculares();
+}
+
+function cambiarSubtabCatalogo(tab) {
+  document.getElementById('cat-panel-ej').style.display = tab === 'ej' ? 'block' : 'none';
+  document.getElementById('cat-panel-grupos').style.display = tab === 'grupos' ? 'block' : 'none';
+  document.getElementById('cat-tab-ej').classList.toggle('active', tab === 'ej');
+  document.getElementById('cat-tab-grupos').classList.toggle('active', tab === 'grupos');
+}
+
+function renderGruposMusculares() {
+  const db = cargarDB();
+  const grupos = db.gruposMusculares || [];
+  document.getElementById('grupos-lista').innerHTML = grupos.map((g, idx) => `
+    <div class="item-row">
+      <strong>${g}</strong>
+      <div style="display:flex; gap:0.35rem;">
+        <button class="btn-ghost-sm" onclick="editarGrupoMuscular(${idx})">✎ Renombrar</button>
+        <button class="btn-ghost-sm" onclick="eliminarGrupoMuscular(${idx})">🗑</button>
+      </div>
+    </div>`).join('');
+}
+
+function anadirGrupoMuscular() {
+  const input = document.getElementById('nuevo-grupo-nombre');
+  const nombre = input.value.trim();
+  if (!nombre) return alert('Escribe el nombre del grupo muscular.');
+  const db = cargarDB();
+  if (db.gruposMusculares.some(g => normalizarTexto(g) === normalizarTexto(nombre))) {
+    return alert('Ese grupo muscular ya existe.');
+  }
+  db.gruposMusculares.push(nombre);
+  guardarDB(db);
+  input.value = '';
+  poblarSelectoresGrupos();
+  renderGruposMusculares();
+}
+
+function editarGrupoMuscular(idx) {
+  const db = cargarDB();
+  const actual = db.gruposMusculares[idx];
+  const nuevo = prompt('Nuevo nombre para el grupo muscular:', actual);
+  if (!nuevo || !nuevo.trim() || nuevo.trim() === actual) return;
+  const limpio = nuevo.trim();
+  db.gruposMusculares[idx] = limpio;
+  // Actualizar ejercicios y rutinas que usaban el nombre anterior
+  db.catalogoEjercicios.forEach(e => { if (e.musculo === actual) e.musculo = limpio; });
+  db.rutinas.forEach(r => r.ejercicios.forEach(e => { if (e.musculo === actual) e.musculo = limpio; }));
+  guardarDB(db);
+  poblarSelectoresGrupos();
+  renderGruposMusculares();
+  renderCatalogoEjercicios();
+}
+
+function eliminarGrupoMuscular(idx) {
+  const db = cargarDB();
+  if (db.gruposMusculares.length <= 1) return alert('Debe quedar al menos un grupo.');
+  if (!confirm(`¿Eliminar el grupo "${db.gruposMusculares[idx]}"?`)) return;
+  db.gruposMusculares.splice(idx, 1);
+  guardarDB(db);
+  poblarSelectoresGrupos();
+  renderGruposMusculares();
 }
 
 function renderCatalogoEjercicios() {
   const db = cargarDB();
-  const q = (document.getElementById('cat-buscar')?.value || '').toLowerCase();
+  const q = document.getElementById('cat-buscar')?.value || '';
   const musc = document.getElementById('cat-filtro-musculo')?.value || '';
 
   const filtrados = db.catalogoEjercicios.filter(e =>
-    (!q || e.nombre.toLowerCase().includes(q) || (e.disciplina || '').toLowerCase().includes(q)) &&
+    coincideBusqueda(`${e.nombre} ${e.disciplina || ''} ${e.musculo || ''} ${e.notas || ''}`, q) &&
     (!musc || e.musculo === musc)
   );
 
   document.getElementById('catalogo-lista').innerHTML = filtrados.length
     ? filtrados.map(e => `
       <div class="item-row">
-        <div>
-          <strong>${e.nombre}</strong>
-          <div class="muted">${e.disciplina} · ${e.musculo} · ${e.modo}</div>
-          ${e.notas ? `<small class="muted">${e.notas}</small>` : ''}
+        <div onclick="abrirModalRealizarEjercicio('${e.id}')" style="cursor:pointer; flex:1; display:flex; align-items:center; gap:0.65rem;">
+          ${(e.img1 || e.img2) ? `
+            <div class="ej-thumb-pair">
+              ${e.img1 ? `<img src="${e.img1}" alt="img1" />` : ''}
+              ${e.img2 ? `<img src="${e.img2}" alt="img2" />` : ''}
+            </div>` : ''}
+          <div>
+            <strong>${e.nombre}</strong>
+            <div class="muted">${e.disciplina} · ${e.musculo} · ${e.modo}</div>
+            <small style="color:var(--primary); font-weight:600;">▶ Pulsa para realizar</small>
+          </div>
         </div>
         <div style="display:flex; gap:0.35rem;">
-          <button class="btn-ghost-sm" onclick="abrirModalEjercicio('${e.id}')">✎ Editar</button>
+          <button class="btn-ghost-sm" onclick="abrirModalEjercicio('${e.id}')">✎</button>
           <button class="btn-ghost-sm" onclick="eliminarEjercicioCatalogo('${e.id}')">🗑</button>
         </div>
       </div>`).join('')
-    : '<p class="muted">No hay ejercicios con ese filtro. Pulsa "+ Nuevo Ejercicio" arriba para añadirlo.</p>';
+    : '<p class="muted">No hay ejercicios coincidentes. Pulsa "+ Nuevo Ejercicio" arriba para añadirlo.</p>';
+}
+
+// --- REALIZAR EJERCICIO SUELTO AL PULSAR EN ÉL ---
+function abrirModalRealizarEjercicio(id) {
+  const db = cargarDB();
+  const ej = db.catalogoEjercicios.find(x => x.id === id);
+  if (!ej) return;
+  ejercicioSeleccionadoId = id;
+
+  document.getElementById('real-ej-titulo').textContent = ej.nombre;
+  document.getElementById('real-ej-meta').textContent = `${ej.disciplina} · ${ej.musculo} · Modo: ${ej.modo}`;
+  document.getElementById('real-ej-notas-tecnicas').textContent = ej.notas || 'Sin notas técnicas adicionales.';
+  document.getElementById('real-ej-notas-tecnicas').style.display = ej.notas ? 'block' : 'none';
+
+  const imgsBox = document.getElementById('real-ej-imagenes');
+  if (ej.img1 || ej.img2) {
+    imgsBox.style.display = 'grid';
+    imgsBox.innerHTML = `
+      ${ej.img1 ? `<img src="${ej.img1}" alt="Imagen 1" />` : ''}
+      ${ej.img2 ? `<img src="${ej.img2}" alt="Imagen 2" />` : ''}
+    `;
+  } else {
+    imgsBox.style.display = 'none';
+    imgsBox.innerHTML = '';
+  }
+
+  document.getElementById('real-reps-label').firstChild.textContent = ej.modo === 'tiempo' ? 'Segundos' : 'Repeticiones';
+  document.getElementById('real-reps').value = ej.modo === 'tiempo' ? 45 : 10;
+  document.getElementById('real-series').value = 3;
+  document.getElementById('real-peso').value = 0;
+  document.getElementById('real-min').value = 5;
+  document.getElementById('real-nota-hoy').value = '';
+
+  document.getElementById('modal-realizar-ejercicio').style.display = 'flex';
+}
+
+function abrirModalEjercicioDesdeRealizar() {
+  document.getElementById('modal-realizar-ejercicio').style.display = 'none';
+  if (ejercicioSeleccionadoId) abrirModalEjercicio(ejercicioSeleccionadoId);
+}
+
+function confirmarEjercicioRealizado() {
+  const db = cargarDB();
+  const ej = db.catalogoEjercicios.find(x => x.id === ejercicioSeleccionadoId);
+  if (!ej) return;
+
+  const series = Number(document.getElementById('real-series').value) || 1;
+  const reps = Number(document.getElementById('real-reps').value) || 1;
+  const peso = Number(document.getElementById('real-peso').value) || 0;
+  const minutos = Number(document.getElementById('real-min').value) || 5;
+  const notaHoy = document.getElementById('real-nota-hoy').value.trim();
+
+  const mult = ej.modo === 'unilateral' ? 2 : 1;
+  const volumen = ej.modo === 'tiempo' ? 0 : (series * reps * peso * mult);
+
+  db.sesiones.unshift({
+    id: Date.now(),
+    fecha: hoyISO(),
+    disciplina: ej.disciplina || 'Ejercicio Realizado',
+    nombre: ej.nombre,
+    minutos,
+    volumen,
+    musculos: { [ej.musculo]: series },
+    notas: `${ej.modo} · ${series}x${reps}${peso ? ' · ' + peso + 'kg' : ''}${notaHoy ? ' · ' + notaHoy : ''}`
+  });
+
+  guardarDB(db);
+  beep(740, 0.18);
+  document.getElementById('modal-realizar-ejercicio').style.display = 'none';
+  renderInicio();
+  alert(`✔ "${ej.nombre}" guardado como ejercicio realizado.`);
+}
+
+// --- CREAR / EDITAR EJERCICIO CON 2 IMÁGENES COMPRIMIDAS ---
+function cargarImagenEjercicio(event, num) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const maxW = 480;
+      const scale = Math.min(1, maxW / img.width);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const comprimida = canvas.toDataURL('image/jpeg', 0.72);
+      document.getElementById(`cat-ej-img${num}`).value = comprimida;
+      actualizarPreviewImgs();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function actualizarPreviewImgs() {
+  [1, 2].forEach(n => {
+    const val = document.getElementById(`cat-ej-img${n}`).value.trim();
+    const prev = document.getElementById(`prev-img-${n}`);
+    if (val) { prev.src = val; prev.style.display = 'block'; }
+    else { prev.style.display = 'none'; }
+  });
 }
 
 function abrirModalEjercicio(id) {
+  poblarSelectoresGrupos();
   const db = cargarDB();
   const ej = id ? db.catalogoEjercicios.find(x => x.id === id) : null;
   document.getElementById('cat-modal-title').textContent = ej ? 'Modificar Ejercicio' : 'Nuevo Ejercicio';
   document.getElementById('cat-edit-id').value = ej ? ej.id : '';
   document.getElementById('cat-ej-nombre').value = ej ? ej.nombre : '';
   document.getElementById('cat-ej-disc').value = ej ? ej.disciplina : 'Hipertrofia';
-  document.getElementById('cat-ej-musculo').value = ej ? ej.musculo : 'Empuje';
+  document.getElementById('cat-ej-musculo').value = ej ? ej.musculo : (db.gruposMusculares[0] || 'Empuje');
   document.getElementById('cat-ej-modo').value = ej ? ej.modo : 'bilateral';
+  document.getElementById('cat-ej-img1').value = ej ? (ej.img1 || '') : '';
+  document.getElementById('cat-ej-img2').value = ej ? (ej.img2 || '') : '';
   document.getElementById('cat-ej-notas').value = ej ? (ej.notas || '') : '';
+  actualizarPreviewImgs();
   document.getElementById('modal-ejercicio-cat').style.display = 'flex';
 }
 
@@ -185,6 +389,8 @@ function guardarEjercicioCatalogo() {
     disciplina: document.getElementById('cat-ej-disc').value,
     musculo: document.getElementById('cat-ej-musculo').value,
     modo: document.getElementById('cat-ej-modo').value,
+    img1: document.getElementById('cat-ej-img1').value.trim(),
+    img2: document.getElementById('cat-ej-img2').value.trim(),
     notas: document.getElementById('cat-ej-notas').value.trim()
   };
 
@@ -206,6 +412,26 @@ function eliminarEjercicioCatalogo(id) {
   db.catalogoEjercicios = db.catalogoEjercicios.filter(x => x.id !== id);
   guardarDB(db);
   renderCatalogoEjercicios();
+}
+
+// ==========================================
+// BORRAR ASIENTOS DE EJERCICIOS REALIZADOS
+// ==========================================
+function borrarAsientoSesion(id) {
+  if (!confirm('¿Borrar este asiento de ejercicio realizado?')) return;
+  const db = cargarDB();
+  db.sesiones = db.sesiones.filter(s => s.id !== id);
+  guardarDB(db);
+  refrescarVistaActual();
+  if (vistaActual === 'disciplina') renderDisciplina();
+}
+
+function borrarTodosAsientos() {
+  if (!confirm('¿Seguro que quieres borrar TODOS los asientos de ejercicios realizados? Esta acción no se puede deshacer.')) return;
+  const db = cargarDB();
+  db.sesiones = [];
+  guardarDB(db);
+  refrescarVistaActual();
 }
 
 // ==========================================
@@ -386,7 +612,7 @@ function finalizarEntrenoVivo() {
   abrirRutinaDetalle(rutinaActivaId);
 }
 
-// --- EDITOR DE RUTINAS CON PICKER DE CATÁLOGO ---
+// --- EDITOR DE RUTINAS CON BÚSQUEDA COINCIDENTE SIN MAYÚSCULAS NI TILDES ---
 let editandoNueva = false;
 function abrirEditorRutina(esNueva) {
   editandoNueva = esNueva;
@@ -395,10 +621,8 @@ function abrirEditorRutina(esNueva) {
 
   document.getElementById('ed-rut-titulo-modal').textContent = esNueva ? 'Nueva Rutina' : `Editar ${rut.nombre}`;
   document.getElementById('ed-rut-nombre').value = rut.nombre;
-
-  const picker = document.getElementById('ed-picker-catalogo');
-  picker.innerHTML = `<option value="">-- Elegir de mi Lista de Ejercicios --</option>` +
-    db.catalogoEjercicios.map(e => `<option value="${e.id}">${e.nombre} (${e.musculo})</option>`).join('');
+  document.getElementById('ed-buscar-coincidente').value = '';
+  filtrarPickerRutina();
 
   const cont = document.getElementById('ed-rut-ejercicios');
   cont.innerHTML = '';
@@ -406,15 +630,25 @@ function abrirEditorRutina(esNueva) {
   document.getElementById('modal-rutina-editor').style.display = 'flex';
 }
 
-function agregarDesdePicker() {
-  const id = document.getElementById('ed-picker-catalogo').value;
-  if (!id) return;
+function filtrarPickerRutina() {
+  const db = cargarDB();
+  const q = document.getElementById('ed-buscar-coincidente').value;
+  const box = document.getElementById('ed-coincidencias-box');
+  const matches = db.catalogoEjercicios.filter(e => coincideBusqueda(`${e.nombre} ${e.musculo}`, q)).slice(0, 12);
+  box.innerHTML = matches.map(e => `
+    <button type="button" class="coincidencia-chip" onclick="agregarEjercicioPorId('${e.id}')">+ ${e.nombre}</button>
+  `).join('');
+}
+
+function agregarEjercicioPorId(id) {
   const db = cargarDB();
   const ej = db.catalogoEjercicios.find(x => x.id === id);
   if (ej) agregarFilaEditor({ nombre: ej.nombre, musculo: ej.musculo, modo: ej.modo, series: 3, reps: ej.modo === 'tiempo' ? 45 : 10, peso: 20 });
 }
 
 function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilateral', series: 3, reps: 10, peso: 0 }) {
+  const db = cargarDB();
+  const grupos = db.gruposMusculares || DEFAULT_GRUPOS;
   const div = document.createElement('div');
   div.className = 'card ed-fila';
   div.style.padding = '0.7rem';
@@ -425,12 +659,7 @@ function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilater
     </div>
     <div class="form-grid mt-1" style="margin-bottom:0;">
       <select class="ed-m">
-        <option ${ej.musculo === 'Empuje' ? 'selected' : ''}>Empuje</option>
-        <option ${ej.musculo === 'Tracción' ? 'selected' : ''}>Tracción</option>
-        <option ${ej.musculo === 'Pierna Anterior' ? 'selected' : ''}>Pierna Anterior</option>
-        <option ${ej.musculo === 'Cadena Posterior' ? 'selected' : ''}>Cadena Posterior</option>
-        <option ${ej.musculo === 'Core / Facial / Cuello' ? 'selected' : ''}>Core / Facial / Cuello</option>
-        <option ${ej.musculo === 'General' ? 'selected' : ''}>General</option>
+        ${grupos.map(g => `<option value="${g}" ${ej.musculo === g ? 'selected' : ''}>${g}</option>`).join('')}
       </select>
       <select class="ed-modo">
         <option value="bilateral" ${ej.modo === 'bilateral' ? 'selected' : ''}>Bilateral</option>
@@ -478,13 +707,15 @@ function guardarRutinaEditada() {
 function abrirDisciplina(nombre, tipo = 'general') {
   disciplinaActual = nombre;
   tipoDisciplinaActual = tipo;
+  poblarSelectoresGrupos();
   document.getElementById('disc-titulo').textContent = nombre;
   cambiarSubtabDisc('entreno');
 
   const db = cargarDB();
-  const sel = document.getElementById('ej-catalogo-select');
-  sel.innerHTML = `<option value="">-- Elegir de mi lista de ejercicios --</option>` +
-    db.catalogoEjercicios.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('');
+  const dl = document.getElementById('datalist-ejercicios');
+  if (dl) {
+    dl.innerHTML = db.catalogoEjercicios.map(e => `<option value="${e.nombre}"></option>`).join('');
+  }
 
   document.getElementById('bloque-facial').style.display = tipo === 'facial' ? 'block' : 'none';
   document.getElementById('bloque-timer-rapido').style.display =
@@ -501,15 +732,14 @@ function abrirDisciplina(nombre, tipo = 'general') {
   navegar('disciplina');
 }
 
-function rellenarDesdeCatalogo(id) {
-  if (!id) return;
+function autocompletarEjercicioPorNombre(texto) {
+  if (!texto || texto.length < 3) return;
   const db = cargarDB();
-  const ej = db.catalogoEjercicios.find(x => x.id === id);
+  const ej = db.catalogoEjercicios.find(x => normalizarTexto(x.nombre) === normalizarTexto(texto));
   if (!ej) return;
-  document.getElementById('ej-nombre').value = ej.nombre;
   document.getElementById('ej-modo').value = ej.modo;
   document.getElementById('ej-musculo').value = ej.musculo;
-  document.getElementById('ej-notas').value = ej.notas || '';
+  if (!document.getElementById('ej-notas').value) document.getElementById('ej-notas').value = ej.notas || '';
 }
 
 function cambiarSubtabDisc(tab) {
@@ -703,12 +933,13 @@ function renderDisciplina() {
   const db = cargarDB();
   const sesiones = db.sesiones.filter(s => s.disciplina === disciplinaActual);
   document.getElementById('disc-historial').innerHTML = sesiones.length
-    ? sesiones.slice(0, 10).map(s => `
+    ? sesiones.slice(0, 15).map(s => `
       <div class="item-row">
         <div>
           <strong>${s.nombre}</strong> <span class="muted">(${s.fecha})</span><br/>
           <small class="muted">${s.minutos} min ${s.valoracion ? '· ' + '⭐'.repeat(Number(s.valoracion)) : ''} ${s.notas ? '· ' + s.notas : ''}</small>
         </div>
+        <button class="btn-ghost-sm" onclick="borrarAsientoSesion(${s.id})" title="Borrar asiento">🗑</button>
       </div>`).join('')
     : '<p class="muted">Todavía no has registrado sesiones aquí.</p>';
 
@@ -1095,6 +1326,7 @@ function renderResumenDiaCompleto() {
           <div style="margin-top:0.25rem;"><strong>${s.nombre}</strong></div>
           <small class="muted">${s.minutos} min ${s.volumen ? '· ' + Math.round(s.volumen) + ' kg' : ''} ${s.notas ? '· ' + s.notas : ''}</small>
         </div>
+        <button class="btn-ghost-sm" onclick="borrarAsientoSesion(${s.id})" title="Borrar asiento">🗑</button>
       </div>`);
   });
 
@@ -1106,6 +1338,7 @@ function renderResumenDiaCompleto() {
           <div style="margin-top:0.25rem;"><strong>${t.texto}</strong> ${t.hora ? `(${t.hora})` : ''}</div>
           ${t.nota ? `<small class="muted">${t.nota}</small>` : ''}
         </div>
+        <button class="btn-ghost-sm" onclick="eliminarRecordatorio(${t.id})" title="Borrar tarea">🗑</button>
       </div>`);
   });
 
@@ -1223,7 +1456,7 @@ function renderInforme() {
   const totalVol = db.sesiones.reduce((a, s) => a + (Number(s.volumen) || 0), 0);
 
   document.getElementById('inf-kpis').innerHTML = `
-    <div class="kpi-box"><strong>${db.sesiones.length}</strong><small>Entrenamientos</small></div>
+    <div class="kpi-box"><strong>${db.sesiones.length}</strong><small>Asientos</small></div>
     <div class="kpi-box"><strong>${totalMin}</strong><small>Tiempo (min)</small></div>
     <div class="kpi-box"><strong>${totalVol > 1000 ? (totalVol / 1000).toFixed(1) + 'K' : Math.round(totalVol)}</strong><small>Volumen (kg)</small></div>
   `;
@@ -1278,10 +1511,11 @@ function renderInforme() {
     document.getElementById('peso-chart-wrap').innerHTML = `<svg viewBox="0 0 300 85" width="100%" height="85"><polyline fill="none" stroke="#2563eb" stroke-width="3" points="${pts}" /></svg>`;
   }
 
-  document.getElementById('inf-historial').innerHTML = db.sesiones.slice(0, 15).map(s => `
+  document.getElementById('inf-historial').innerHTML = db.sesiones.map(s => `
     <div class="item-row">
       <div><strong>${s.nombre}</strong> <span class="muted">(${s.disciplina})</span><br/><small class="muted">${s.fecha} · ${s.minutos} min ${s.volumen ? '· ' + Math.round(s.volumen) + ' kg' : ''}</small></div>
-    </div>`).join('') || '<p class="muted">Aún no hay entrenamientos registrados.</p>';
+      <button class="btn-ghost-sm" onclick="borrarAsientoSesion(${s.id})" title="Borrar asiento">🗑</button>
+    </div>`).join('') || '<p class="muted">Aún no hay asientos registrados.</p>';
 }
 
 function dictarPorVoz(targetId) {
@@ -1299,7 +1533,7 @@ function dictarPorVoz(targetId) {
 function copiarContextoGemini() {
   const db = cargarDB();
   const resumen = `Hola Gemini, aquí tienes el estado actual de mi MiAppGym (${hoyISO()}):
-- Sesiones totales: ${db.sesiones.length}
+- Asientos totales: ${db.sesiones.length}
 - Últimas 5 sesiones: ${JSON.stringify(db.sesiones.slice(0, 5))}
 - Peso actual: ${db.pesos[db.pesos.length - 1]?.kg || 'N/A'} kg | PB Apnea: ${db.apneaPB}s
 - Agenda hoy: ${JSON.stringify(db.agenda.filter(a => a.fecha === hoyISO()))}
@@ -1345,6 +1579,7 @@ function activarCarruseles() {
 
 // INICIALIZAR
 aplicarTema();
+poblarSelectoresGrupos();
 renderInicio();
 activarCarruseles();
 sincronizarDesdeNube(false);
