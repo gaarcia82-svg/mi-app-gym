@@ -1199,6 +1199,7 @@
        MODALES DE LA APLICACIÓN
        ===================================================================== -->
   <!-- MODAL 1: REALIZAR UN EJERCICIO SUELTO AL PULSAR EN ÉL -->
+
   <div id="modal-realizar-ejercicio" class="modal" style="display:none;">
     <div class="modal-content modal-lg">
       <div class="flex-between mb-1">
@@ -1212,13 +1213,28 @@
       <div id="real-ej-imagenes" class="ej-photos-grid mb-1"></div>
       <p id="real-ej-notas-tecnicas" class="muted" style="background:var(--surface-soft); padding:0.65rem; border-radius:10px;"></p>
 
+      <!-- Mejor registro histórico del ejercicio (peso, repeticiones y tiempo) -->
+      <div id="real-ej-mejor-registro" class="best-record-box"></div>
+
+      <!-- Interruptor deslizante para marcar si es unilateral (doble / por lado) -->
+      <div class="toggle-switch-row">
+        <div>
+          <strong>↔️ Ejercicio unilateral (por lado)</strong>
+          <small id="real-unilateral-desc">Actívalo si es ejercicio doble y debes trabajar cada lado</small>
+        </div>
+        <label class="switch-pill" style="margin:0;">
+          <input type="checkbox" id="real-unilateral-toggle" onchange="actualizarEtiquetaUnilateralReal()" />
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+
       <div class="form-grid-3 mt-1">
         <label>Series<input type="number" id="real-series" value="3" min="1" /></label>
-        <label id="real-reps-label">Reps / Seg<input type="number" id="real-reps" value="10" min="1" /></label>
-        <label>Peso (Kg)<input type="number" id="real-peso" value="0" min="0" /></label>
+        <label id="real-reps-label">Repeticiones<input type="number" id="real-reps" value="10" min="1" /></label>
+        <label>Peso (Kg)<input type="number" id="real-peso" value="0" min="0" step="0.5" /></label>
       </div>
       <div class="form-grid mt-1">
-        <label>Duración (min)<input type="number" id="real-min" value="5" min="1" /></label>
+        <label>Tiempo / Duración (min)<input type="number" id="real-min" value="5" min="1" /></label>
         <label>Notas de hoy<input type="text" id="real-nota-hoy" placeholder="Sensaciones..." /></label>
       </div>
 
@@ -1403,14 +1419,16 @@
     </div>
   </div>
 
-  <!-- MODAL 10: CREAR TARJETA PERSONALIZADA DE ANATOMÍA / REPASO -->
+<!-- MODAL 10: CREAR / EDITAR TARJETA DE ANATOMÍA / REPASO -->
+ 
   <div id="modal-nueva-tarjeta-anat" class="modal" style="display:none;">
     <div class="modal-content modal-lg">
       <div class="flex-between mb-1">
-        <h3 style="margin:0;">➕ Nueva Tarjeta de Repaso</h3>
+        <h3 id="nt-anat-modal-titulo" style="margin:0;">➕ Nueva Tarjeta de Repaso</h3>
         <button class="btn-ghost-sm" onclick="document.getElementById('modal-nueva-tarjeta-anat').style.display='none'">✕</button>
       </div>
-      <p class="muted">Crea tus propias tarjetas (por ejemplo, de anatomía, biomecánica o apuntes) y se guardarán junto a las demás.</p>
+      <input type="hidden" id="nt-anat-edit-id" />
+      <p class="muted">Crea o modifica cualquier tarjeta y se guardará en tu nube.</p>
 
       <label>Título o nombre de la tarjeta *</label>
       <input type="text" id="nt-anat-nombre" placeholder="Ej. Subescapular o Regla de oro al estrangular" />
@@ -1451,7 +1469,7 @@
       </div>
     </div>
   </div>
-  
+
   <!-- SCRIPTS MODULARES DE LA APLICACIÓN -->
   <script src="datos.js"></script>
   <script src="app.js"></script>

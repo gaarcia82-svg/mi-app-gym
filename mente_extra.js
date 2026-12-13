@@ -550,97 +550,137 @@ function lanzarSuspiroDesdeEstudio() {
 }
 
 // ============================================================================
-// 4. ATLAS ANATÓMICO EN ESPAÑOL (FLASHCARDS + CONSULTA DESDE EJERCICIOS)
-// ============================================================================
-// ============================================================================
-// 4. ATLAS ANATÓMICO EN ESPAÑOL (FLASHCARDS FIJAS + TARJETAS CREADAS POR TI)
+// 4. ATLAS ANATÓMICO EN ESPAÑOL (TODAS EDITABLES, BORRABLES Y AMPLIABLES)
 // ============================================================================
 
-// Combina las tarjetas base de ANATOMIA_ES con las creadas por el usuario en db.anatomiaPersonalizadas
+// Combina tarjetas propias + tarjetas base (aplicando ediciones y ocultando las borradas)
 function obtenerTodasLasTarjetasAnatomia() {
   const db = cargarDB();
   const base = (typeof ANATOMIA_ES !== 'undefined' && Array.isArray(ANATOMIA_ES)) ? ANATOMIA_ES : [];
   const propias = Array.isArray(db.anatomiaPersonalizadas) ? db.anatomiaPersonalizadas : [];
-  return [...propias, ...base];
+  const ocultas = new Set(Array.isArray(db.anatomiaOcultas) ? db.anatomiaOcultas : []);
+  const editadas = db.anatomiaEditadas || {};
+
+  const baseFiltradas = base
+    .filter(item => !ocultas.has(item.id))
+    .map(item => editadas[item.id] ? { ...item, ...editadas[item.id] } : item);
+
+  return [...propias, ...baseFiltradas];
 }
 
-// Abre la ventana modal para crear una tarjeta nueva y rellena las regiones existentes
-function abrirModalNuevaTarjetaAnatomia() {
+// Abre el modal para crear una tarjeta nueva o editar una existente (si se pasa su id)
+function abrirModalNuevaTarjetaAnatomia(editId = '') {
   const todas = obtenerTodasLasTarjetasAnatomia();
   const regiones = [...new Set(todas.map(a => a.region).filter(Boolean))];
   const dl = document.getElementById('datalist-regiones-anat');
   if (dl) {
     dl.innerHTML = regiones.map(r => `<option value="${r}"></option>`).join('');
   }
-  document.getElementById('nt-anat-nombre').value = '';
-  document.getElementById('nt-anat-en').value = '';
-  document.getElementById('nt-anat-region').value = (anatRegionActiva && anatRegionActiva !== 'Todas') ? anatRegionActiva : (regiones[0] || 'General');
-  document.getElementById('nt-anat-origen').value = '';
-  document.getElementById('nt-anat-insercion').value = '';
-  document.getElementById('nt-anat-funcion').value = '';
+
+  const tarjeta = editId ? todas.find(t => t.id === editId) : null;
+  const tituloModal = document.getElementById('nt-anat-modal-titulo');
+  if (tituloModal) {
+    tituloModal.textContent = tarjeta ? '✎ Editar Tarjeta' : '➕ Nueva Tarjeta de Repaso';
+  }
+
+  document.getElementById('nt-anat-edit-id').value = tarjeta ? tarjeta.id : '';
+  document.getElementById('nt-anat-nombre').value = tarjeta ? tarjeta.nombre : '';
+  document.getElementById('nt-anat-en').value = tarjeta ? (tarjeta.nombreEn || '') : '';
+  document.getElementById('nt-anat-region').value = tarjeta
+    ? tarjeta.region
+    : ((anatRegionActiva && anatRegionActiva !== 'Todas') ? anatRegionActiva : (regiones[0] || 'General'));
+  document.getElementById('nt-anat-origen').value = tarjeta ? (tarjeta.origen || '') : '';
+  document.getElementById('nt-anat-insercion').value = tarjeta ? (tarjeta.insercion || '') : '';
+  document.getElementById('nt-anat-funcion').value = tarjeta ? (tarjeta.funcion || '') : '';
+
   document.getElementById('modal-nueva-tarjeta-anat').style.display = 'flex';
 }
 
-// Guarda la tarjeta personalizada en la base de datos local y en la nube
+// Guarda tanto una tarjeta nueva como la edición de cualquier tarjeta antigua o propia
 function guardarNuevaTarjetaAnatomia() {
   const nombre = document.getElementById('nt-anat-nombre').value.trim();
   if (!nombre) return alert('Escribe el nombre o título de la tarjeta.');
 
-  const region = document.getElementById('nt-anat-region').value.trim() || 'General';
-  const nombreEn = document.getElementById('nt-anat-en').value.trim() || 'Tarjeta personalizada';
-  const origen = document.getElementById('nt-anat-origen').value.trim() || 'Sin especificar';
-  const insercion = document.getElementById('nt-anat-insercion').value.trim() || 'Sin especificar';
-  const funcion = document.getElementById('nt-anat-funcion').value.trim() || 'Sin especificar';
-
-  const nuevaTarjeta = {
-    id: 'anat_custom_' + Date.now(),
-    esPersonalizada: true,
+  const editId = document.getElementById('nt-anat-edit-id').value.trim();
+  const datos = {
     nombre,
-    nombreEn,
-    region,
-    grupoApp: 'General',
-    origen,
-    insercion,
-    funcion
+    nombreEn: document.getElementById('nt-anat-en').value.trim() || 'Tarjeta de repaso',
+    region: document.getElementById('nt-anat-region').value.trim() || 'General',
+    origen: document.getElementById('nt-anat-origen').value.trim() || 'Sin especificar',
+    insercion: document.getElementById('nt-anat-insercion').value.trim() || 'Sin especificar',
+    funcion: document.getElementById('nt-anat-funcion').value.trim() || 'Sin especificar'
   };
 
   const db = cargarDB();
   if (!Array.isArray(db.anatomiaPersonalizadas)) db.anatomiaPersonalizadas = [];
-  db.anatomiaPersonalizadas.unshift(nuevaTarjeta);
-  guardarDB(db);
+  if (!db.anatomiaEditadas) db.anatomiaEditadas = {};
 
+  if (editId) {
+    const idxPropia = db.anatomiaPersonalizadas.findIndex(t => t.id === editId);
+    if (idxPropia >= 0) {
+      db.anatomiaPersonalizadas[idxPropia] = { ...db.anatomiaPersonalizadas[idxPropia], ...datos };
+    } else {
+      db.anatomiaEditadas[editId] = datos;
+    }
+  } else {
+    db.anatomiaPersonalizadas.unshift({
+      id: 'anat_custom_' + Date.now(),
+      esPersonalizada: true,
+      grupoApp: 'General',
+      ...datos
+    });
+    anatRegionActiva = 'Todas';
+    anatIdx = 0;
+  }
+
+  guardarDB(db);
   document.getElementById('modal-nueva-tarjeta-anat').style.display = 'none';
-  anatRegionActiva = 'Todas';
-  anatIdx = 0;
   anatVolteada = false;
   renderTarjetaAnatomia();
-  alert(`✅ Tarjeta "${nombre}" añadida.`);
 }
 
-// Borra únicamente las tarjetas creadas por ti (protege las tarjetas base del atlas)
-function eliminarTarjetaAnatomiaPersonalizada(id) {
-  if (!confirm('¿Borrar esta tarjeta creada por ti?')) return;
+// Borra cualquier tarjeta (si es de las creadas por ti la elimina; si es base, la oculta)
+function eliminarTarjetaAnatomia(id) {
+  if (!confirm('¿Eliminar esta tarjeta?')) return;
   const db = cargarDB();
-  db.anatomiaPersonalizadas = (db.anatomiaPersonalizadas || []).filter(t => t.id !== id);
+  if (!Array.isArray(db.anatomiaPersonalizadas)) db.anatomiaPersonalizadas = [];
+  if (!Array.isArray(db.anatomiaOcultas)) db.anatomiaOcultas = [];
+
+  const antes = db.anatomiaPersonalizadas.length;
+  db.anatomiaPersonalizadas = db.anatomiaPersonalizadas.filter(t => t.id !== id);
+  if (db.anatomiaPersonalizadas.length === antes && !db.anatomiaOcultas.includes(id)) {
+    db.anatomiaOcultas.push(id);
+  }
+  if (db.anatomiaEditadas && db.anatomiaEditadas[id]) {
+    delete db.anatomiaEditadas[id];
+  }
+
   guardarDB(db);
-  anatIdx = 0;
+  anatIdx = Math.max(0, anatIdx - 1);
   anatVolteada = false;
   renderTarjetaAnatomia();
 }
 
-// Pinta los filtros de región, el botón "+ Nueva tarjeta" y la tarjeta activa (anverso o reverso)
+// Pinta los filtros, el botón "+ Nueva tarjeta" y la tarjeta actual
 function renderTarjetaAnatomia() {
   const todas = obtenerTodasLasTarjetasAnatomia();
-  if (!todas.length) return;
+  const strip = document.getElementById('anat-regiones-strip');
+  const box = document.getElementById('anat-flashcard-box');
+  if (!box) return;
 
   const regiones = ['Todas', ...new Set(todas.map(a => a.region))];
-  const strip = document.getElementById('anat-regiones-strip');
   if (strip) {
     strip.innerHTML =
-      `<button class="quick-chip" style="background:#0f766e; color:#fff; border-color:#0f766e;" onclick="abrirModalNuevaTarjetaAnatomia()">+ Nueva tarjeta</button>` +
+      `<button type="button" class="quick-chip" style="background:#0f766e; color:#fff; border-color:#0f766e;" onclick="abrirModalNuevaTarjetaAnatomia('')">+ Nueva tarjeta</button>` +
       regiones.map(r => `
-        <button class="quick-chip ${anatRegionActiva === r ? 'active' : ''}" onclick="filtrarRegionAnatomia('${r}')">${r}</button>
+        <button type="button" class="quick-chip ${anatRegionActiva === r ? 'active' : ''}" onclick="filtrarRegionAnatomia('${r}')">${r}</button>
       `).join('');
+  }
+
+  if (!todas.length) {
+    document.getElementById('anat-contador').textContent = '0 / 0';
+    box.innerHTML = '<p class="muted">No hay tarjetas. Pulsa "+ Nueva tarjeta" arriba para crear la primera.</p>';
+    return;
   }
 
   const lista = anatRegionActiva === 'Todas' ? todas : todas.filter(a => a.region === anatRegionActiva);
@@ -654,37 +694,34 @@ function renderTarjetaAnatomia() {
 
   const db = cargarDB();
   const foto = db.anatomiaFotos?.[item.id];
-  const box = document.getElementById('anat-flashcard-box');
-  const etiquetaPropia = item.esPersonalizada ? ' · Mía' : '';
 
   if (!anatVolteada) {
     box.innerHTML = `
-      <span class="badge-blue">${item.region}${etiquetaPropia}</span>
+      <span class="badge-blue">${item.region}</span>
       ${foto ? `<img src="${foto}" style="max-height:145px; border-radius:12px; margin-top:0.6rem;" />` : `<div style="font-size:2.6rem; margin:0.6rem 0;">🦴</div>`}
       <h2 style="margin:0.25rem 0;">${item.nombre}</h2>
-      <div class="muted">${item.nombreEn}</div>
-      <small style="color:var(--primary); font-weight:700; margin-top:0.75rem;">Toca la tarjeta para ver el reverso</small>
+      <div class="muted">${item.nombreEn || ''}</div>
+      <small style="color:var(--primary); font-weight:700; margin-top:0.75rem;">Toca la tarjeta para ver el reverso, editar o borrar</small>
     `;
   } else {
     box.innerHTML = `
-      <span class="badge-blue" style="background:#dcfce7; color:#166534;">${item.nombre}${etiquetaPropia}</span>
+      <span class="badge-blue" style="background:#dcfce7; color:#166534;">${item.nombre}</span>
       <div class="anat-datos">
         <p><strong>Origen / Punto 1:</strong> ${item.origen}</p>
         <p><strong>Inserción / Punto 2:</strong> ${item.insercion}</p>
         <p><strong>Función / Detalle:</strong> ${item.funcion}</p>
       </div>
       <div class="btn-row-2 mt-1" onclick="event.stopPropagation()" style="width:100%;">
-        <button class="btn-primary-full" style="padding:0.55rem; font-size:0.82rem;" onclick="verEjerciciosDeMusculo('${item.grupoApp || 'General'}')">🏋️ Ver ejercicios</button>
+        <button type="button" class="btn-primary-full" style="padding:0.55rem; font-size:0.82rem;" onclick="verEjerciciosDeMusculo('${item.grupoApp || 'General'}')">🏋️ Ver ejercicios</button>
         <label class="btn-outline-full" style="padding:0.55rem; font-size:0.82rem; cursor:pointer;">
           📷 Foto tarjeta
           <input type="file" accept="image/*" onchange="subirFotoTarjetaAnatomia(event,'${item.id}')" hidden />
         </label>
       </div>
-      ${item.esPersonalizada ? `
-        <button type="button" class="btn-ghost-sm mt-1" style="color:#dc2626;" onclick="event.stopPropagation(); eliminarTarjetaAnatomiaPersonalizada('${item.id}')">
-          🗑 Borrar esta tarjeta mía
-        </button>
-      ` : ''}
+      <div class="btn-row-2 mt-1" onclick="event.stopPropagation()" style="width:100%;">
+        <button type="button" class="btn-ghost-sm" onclick="abrirModalNuevaTarjetaAnatomia('${item.id}')">✎ Editar tarjeta</button>
+        <button type="button" class="btn-ghost-sm" style="color:#dc2626;" onclick="eliminarTarjetaAnatomia('${item.id}')">🗑 Borrar tarjeta</button>
+      </div>
     `;
   }
 }
@@ -744,7 +781,7 @@ function verAnatomiaDeEjercicioActual() {
   document.getElementById('anat-modal-cuerpo').innerHTML = relacionados.length
     ? relacionados.map(a => `
         <div class="anat-datos">
-          <strong>${a.nombre} (${a.nombreEn})</strong>
+          <strong>${a.nombre} (${a.nombreEn || ''})</strong>
           <p><strong>Origen:</strong> ${a.origen}</p>
           <p><strong>Inserción:</strong> ${a.insercion}</p>
           <p><strong>Función:</strong> ${a.funcion}</p>

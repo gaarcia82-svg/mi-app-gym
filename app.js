@@ -321,6 +321,84 @@ function renderCatalogoEjercicios() {
 }
 
 // --- REALIZAR EJERCICIO SUELTO AL PULSAR EN ÉL ---
+
+// Extrae de una sesión guardada en db.sesiones los valores máximos de peso, reps y tiempo
+function extraerMetricasSesion(sesion) {
+  const texto = String(sesion.notas || '');
+  const matchReps = texto.match(/(\d+)\s*x\s*(\d+)/i);
+  const reps = matchReps ? (Number(matchReps[2]) || 0) : 0;
+
+  const matchPeso = texto.match(/(\d+(?:[.,]\d+)?)\s*kg/i);
+  const peso = matchPeso ? Number(String(matchPeso[1]).replace(',', '.')) : 0;
+
+  const matchSeg = texto.match(/(\d+)\s*s(?:eg)?\b/i);
+  const seg = Number(sesion.segundos) || (matchSeg ? Number(matchSeg[1]) : ((Number(sesion.minutos) || 0) * 60));
+
+  return { peso, reps, seg };
+}
+
+// Calcula el mejor registro histórico de un ejercicio a partir de db.sesiones
+function calcularMejorRegistroEjercicio(db, ej) {
+  const nombreNorm = normalizarTexto(ej.nombre);
+  const registros = (db.sesiones || []).filter(s =>
+    normalizarTexto(s.nombre) === nombreNorm ||
+    (nombreNorm.length >= 4 && normalizarTexto(s.nombre).includes(nombreNorm))
+  );
+
+  let mejorPeso = 0;
+  let mejoresReps = 0;
+  let mejorSeg = 0;
+
+  registros.forEach(s => {
+    const m = extraerMetricasSesion(s);
+    if (m.peso > mejorPeso) mejorPeso = m.peso;
+    if (m.reps > mejoresReps) mejoresReps = m.reps;
+    if (m.seg > mejorSeg) mejorSeg = m.seg;
+  });
+
+  return { mejorPeso, mejoresReps, mejorSeg, totalVeces: registros.length };
+}
+
+// Pinta dentro de la ficha el mejor registro guardado en peso, repeticiones y tiempo
+function renderMejorRegistroEnFicha(db, ej) {
+  const box = document.getElementById('real-ej-mejor-registro');
+  if (!box) return;
+  const best = calcularMejorRegistroEjercicio(db, ej);
+  const tiempoFmt = best.mejorSeg >= 60
+    ? `${(best.mejorSeg / 60).toFixed(1)} min`
+    : `${best.mejorSeg} s`;
+
+  box.innerHTML = `
+    <div class="flex-between">
+      <strong style="font-size:0.86rem;">🏆 Mejor registro (${best.totalVeces} ${best.totalVeces === 1 ? 'vez' : 'veces'})</strong>
+    </div>
+    <div class="best-record-grid">
+      <div class="best-record-item">
+        <strong>${best.mejorPeso > 0 ? best.mejorPeso + ' kg' : '--'}</strong>
+        <small>Peso máx.</small>
+      </div>
+      <div class="best-record-item">
+        <strong>${best.mejoresReps > 0 ? best.mejoresReps : '--'}</strong>
+        <small>Reps máx.</small>
+      </div>
+      <div class="best-record-item">
+        <strong>${best.mejorSeg > 0 ? tiempoFmt : '--'}</strong>
+        <small>Tiempo máx.</small>
+      </div>
+    </div>
+  `;
+}
+
+// Actualiza el texto descriptivo del interruptor deslizante unilateral
+function actualizarEtiquetaUnilateralReal() {
+  const chk = document.getElementById('real-unilateral-toggle');
+  const desc = document.getElementById('real-unilateral-desc');
+  if (!chk || !desc) return;
+  desc.textContent = chk.checked
+    ? 'Marcado como DOBLE (unilateral): se realiza por cada lado (Izq. y Der.)'
+    : 'Actívalo si es ejercicio doble y debes trabajar cada lado';
+}
+
 function abrirModalRealizarEjercicio(id) {
   const db = cargarDB();
   const ej = db.catalogoEjercicios.find(x => x.id === id);
@@ -328,7 +406,7 @@ function abrirModalRealizarEjercicio(id) {
   ejercicioSeleccionadoId = id;
 
   document.getElementById('real-ej-titulo').textContent = ej.nombre;
-  document.getElementById('real-ej-meta').textContent = `${ej.disciplina} · ${ej.musculo} · Modo: ${ej.modo}`;
+  document.getElementById('real-ej-meta').textContent = `${ej.disciplina} · ${ej.musculo}`;
   document.getElementById('real-ej-notas-tecnicas').textContent = ej.notas || 'Sin notas técnicas adicionales.';
   document.getElementById('real-ej-notas-tecnicas').style.display = ej.notas ? 'block' : 'none';
 
@@ -344,13 +422,21 @@ function abrirModalRealizarEjercicio(id) {
     imgsBox.innerHTML = '';
   }
 
-  document.getElementById('real-reps-label').firstChild.textContent = ej.modo === 'tiempo' ? 'Segundos' : 'Repeticiones';
-  document.getElementById('real-reps').value = ej.modo === 'tiempo' ? 40 : 10;
+  // Interruptor deslizante unilateral inicializado según la ficha del ejercicio
+  const chkUni = document.getElementById('real-unilateral-toggle');
+  if (chkUni) {
+    chkUni.checked = ej.modo === 'unilateral';
+    actualizarEtiquetaUnilateralReal();
+  }
+
+  document.getElementById('real-reps-label').textContent = 'Repeticiones';
+  document.getElementById('real-reps').value = 10;
   document.getElementById('real-series').value = 3;
   document.getElementById('real-peso').value = 0;
   document.getElementById('real-min').value = 5;
   document.getElementById('real-nota-hoy').value = '';
 
+  renderMejorRegistroEnFicha(db, ej);
   document.getElementById('modal-realizar-ejercicio').style.display = 'flex';
 }
 
@@ -364,29 +450,45 @@ function confirmarEjercicioRealizado() {
   const ej = db.catalogoEjercicios.find(x => x.id === ejercicioSeleccionadoId);
   if (!ej) return;
 
+  const bestAntes = calcularMejorRegistroEjercicio(db, ej);
+  const esUnilateral = Boolean(document.getElementById('real-unilateral-toggle')?.checked);
   const series = Number(document.getElementById('real-series').value) || 1;
   const reps = Number(document.getElementById('real-reps').value) || 1;
   const peso = Number(document.getElementById('real-peso').value) || 0;
   const minutos = Number(document.getElementById('real-min').value) || 5;
+  const segundos = minutos * 60;
   const notaHoy = document.getElementById('real-nota-hoy').value.trim();
 
-  const mult = ej.modo === 'unilateral' ? 2 : 1;
-  const volumen = (ej.disciplina === 'Hipertrofia' && ej.modo !== 'tiempo') ? (series * reps * peso * mult) : 0;
+  // Comprueba si se bate alguna marca anterior (peso, repeticiones o tiempo)
+  const recordsBatidos = [];
+  if (peso > 0 && peso > bestAntes.mejorPeso) recordsBatidos.push(`Peso (${peso} kg)`);
+  if (reps > 0 && reps > bestAntes.mejoresReps) recordsBatidos.push(`Repeticiones (${reps})`);
+  if (segundos > 0 && segundos > bestAntes.mejorSeg) recordsBatidos.push(`Tiempo (${minutos} min)`);
+
+  const mult = esUnilateral ? 2 : 1;
+  const volumen = (ej.disciplina === 'Hipertrofia') ? (series * reps * peso * mult) : 0;
+  const etiquetaLado = esUnilateral ? 'Unilateral (por lado)' : 'Ambos lados';
 
   registrarActividadDiaria({
     disciplina: ej.disciplina || 'Ejercicio Realizado',
-    subtipo: `${ej.modo} · ${series}x${reps}`,
+    subtipo: `${etiquetaLado} · ${series}x${reps}`,
     nombre: ej.nombre,
     minutos,
+    segundos,
     volumen,
     musculos: { [ej.musculo]: series },
-    notas: `${ej.modo} · ${series}x${reps}${peso ? ' · ' + peso + 'kg' : ''}${notaHoy ? ' · ' + notaHoy : ''}`
+    notas: `${etiquetaLado} · ${series}x${reps}${peso ? ' · ' + peso + 'kg' : ''} · ${segundos}s${notaHoy ? ' · ' + notaHoy : ''}`
   });
 
   beep(740, 0.18);
   document.getElementById('modal-realizar-ejercicio').style.display = 'none';
   renderInicio();
-  alert(`✔ "${ej.nombre}" guardado en el registro de hoy (${horaActualHHMM()}).`);
+
+  if (recordsBatidos.length) {
+    alert(`🏆 ¡NUEVO MEJOR REGISTRO en "${ej.nombre}"!\nHas superado tu marca en: ${recordsBatidos.join(', ')}.`);
+  } else {
+    alert(`✔ "${ej.nombre}" guardado en el registro de hoy (${horaActualHHMM()}).`);
+  }
 }
 
 // --- CREAR / EDITAR EJERCICIO CON 2 IMÁGENES COMPRIMIDAS ---
