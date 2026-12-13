@@ -399,45 +399,82 @@ function actualizarEtiquetaUnilateralReal() {
     : 'Actívalo si es ejercicio doble y debes trabajar cada lado';
 }
 
+
 function abrirModalRealizarEjercicio(id) {
-  const db = cargarDB();
-  const ej = db.catalogoEjercicios.find(x => x.id === id);
-  if (!ej) return;
-  ejercicioSeleccionadoId = id;
+  try {
+    const db = cargarDB();
+    const ej = (db.catalogoEjercicios || []).find(x => x.id === id);
+    if (!ej) return alert('No se encontró la ficha de este ejercicio.');
+    ejercicioSeleccionadoId = id;
 
-  document.getElementById('real-ej-titulo').textContent = ej.nombre;
-  document.getElementById('real-ej-meta').textContent = `${ej.disciplina} · ${ej.musculo}`;
-  document.getElementById('real-ej-notas-tecnicas').textContent = ej.notas || 'Sin notas técnicas adicionales.';
-  document.getElementById('real-ej-notas-tecnicas').style.display = ej.notas ? 'block' : 'none';
+    const modal = document.getElementById('modal-realizar-ejercicio');
+    if (!modal) return alert('Falta la ventana modal-realizar-ejercicio en index.html.');
 
-  const imgsBox = document.getElementById('real-ej-imagenes');
-  if (ej.img1 || ej.img2) {
-    imgsBox.style.display = 'grid';
-    imgsBox.innerHTML = `
-      ${ej.img1 ? `<img src="${ej.img1}" alt="Imagen 1" />` : ''}
-      ${ej.img2 ? `<img src="${ej.img2}" alt="Imagen 2" />` : ''}
-    `;
-  } else {
-    imgsBox.style.display = 'none';
-    imgsBox.innerHTML = '';
+    const tituloEl = document.getElementById('real-ej-titulo');
+    if (tituloEl) tituloEl.textContent = ej.nombre;
+
+    const metaEl = document.getElementById('real-ej-meta');
+    if (metaEl) metaEl.textContent = `${ej.disciplina || 'General'} · ${ej.musculo || 'General'}`;
+
+    const notasEl = document.getElementById('real-ej-notas-tecnicas');
+    if (notasEl) {
+      notasEl.textContent = ej.notas || 'Sin notas técnicas adicionales.';
+      notasEl.style.display = ej.notas ? 'block' : 'none';
+    }
+
+    const imgsBox = document.getElementById('real-ej-imagenes');
+    if (imgsBox) {
+      if (ej.img1 || ej.img2) {
+        imgsBox.style.display = 'grid';
+        imgsBox.innerHTML = `
+          ${ej.img1 ? `<img src="${ej.img1}" alt="Imagen 1" />` : ''}
+          ${ej.img2 ? `<img src="${ej.img2}" alt="Imagen 2" />` : ''}
+        `;
+      } else {
+        imgsBox.style.display = 'none';
+        imgsBox.innerHTML = '';
+      }
+    }
+
+    // Interruptor deslizante unilateral (si existe en index.html)
+    const chkUni = document.getElementById('real-unilateral-toggle');
+    if (chkUni) {
+      chkUni.checked = ej.modo === 'unilateral';
+      if (typeof actualizarEtiquetaUnilateralReal === 'function') {
+        actualizarEtiquetaUnilateralReal();
+      }
+    }
+
+    const repsLbl = document.getElementById('real-reps-label');
+    if (repsLbl && repsLbl.firstChild) {
+      repsLbl.firstChild.textContent = 'Repeticiones';
+    }
+
+    const inpReps = document.getElementById('real-reps');
+    if (inpReps) inpReps.value = 10;
+
+    const inpSeries = document.getElementById('real-series');
+    if (inpSeries) inpSeries.value = 3;
+
+    const inpPeso = document.getElementById('real-peso');
+    if (inpPeso) inpPeso.value = 0;
+
+    const inpMin = document.getElementById('real-min');
+    if (inpMin) inpMin.value = 5;
+
+    const inpNota = document.getElementById('real-nota-hoy');
+    if (inpNota) inpNota.value = '';
+
+    // Mejor registro histórico (si la función existe)
+    if (typeof renderMejorRegistroEnFicha === 'function') {
+      renderMejorRegistroEnFicha(db, ej);
+    }
+
+    modal.style.display = 'flex';
+  } catch (err) {
+    console.error('Error abriendo ficha de ejercicio:', err);
+    alert('Aviso al abrir ejercicio: ' + err.message);
   }
-
-  // Interruptor deslizante unilateral inicializado según la ficha del ejercicio
-  const chkUni = document.getElementById('real-unilateral-toggle');
-  if (chkUni) {
-    chkUni.checked = ej.modo === 'unilateral';
-    actualizarEtiquetaUnilateralReal();
-  }
-
-  document.getElementById('real-reps-label').textContent = 'Repeticiones';
-  document.getElementById('real-reps').value = 10;
-  document.getElementById('real-series').value = 3;
-  document.getElementById('real-peso').value = 0;
-  document.getElementById('real-min').value = 5;
-  document.getElementById('real-nota-hoy').value = '';
-
-  renderMejorRegistroEnFicha(db, ej);
-  document.getElementById('modal-realizar-ejercicio').style.display = 'flex';
 }
 
 function abrirModalEjercicioDesdeRealizar() {
