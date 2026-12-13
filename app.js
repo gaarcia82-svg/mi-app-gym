@@ -170,6 +170,7 @@ function refrescarVistaActual() {
   if (vistaActual === 'rutina-detalle') abrirRutinaDetalle(rutinaActivaId);
   if (vistaActual === 'catalogo-ejercicios') { renderCatalogoEjercicios(); renderGruposMusculares(); }
   if (vistaActual === 'bjj' && typeof renderBjjCompleto === 'function') renderBjjCompleto();
+  if (vistaActual === 'fascia' && typeof renderFasciaCompleto === 'function') renderFasciaCompleto();
   if (vistaActual === 'diario') { renderCalendarioAgenda(); renderAgenda(); renderResumenDiaCompleto(); renderDiario(); renderBiblioteca(); }
   if (vistaActual === 'informe') renderInforme();
 }

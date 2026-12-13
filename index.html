@@ -170,7 +170,8 @@
           </div>
         </div>
 
-        <div class="visual-card grad-indigo" onclick="abrirDisciplina('Liberación Miofascial', 'fascia')">
+        <div class="visual-card grad-indigo" onclick="abrirFasciaCompleto()">
+          <button class="quick-chip" onclick="abrirFasciaCompleto()">🧬 Fascia</button>
           <div class="card-art">
             <svg viewBox="0 0 64 64" fill="none"><rect x="14" y="22" width="36" height="20" rx="10" stroke="#fff" stroke-width="4"/><line x1="24" y1="22" x2="24" y2="42" stroke="#e0e7ff" stroke-width="3"/><line x1="40" y1="22" x2="40" y2="42" stroke="#e0e7ff" stroke-width="3"/></svg>
           </div>
@@ -830,6 +831,218 @@
     </section>
 
     <!-- =====================================================================
+         PESTALLA 2F: MÓDULO COMPLETO DE LIBERACIÓN FASCIAL Y CADENAS
+         ===================================================================== -->
+    <section id="view-fascia" class="view">
+      <div class="routine-blue-header">
+        <div class="flex-between">
+          <button class="btn-back-white" onclick="navegar('inicio')">← Inicio</button>
+          <span class="badge-blue" style="background:rgba(255,255,255,0.2); color:#fff;">80 Prácticas · 13 Sesiones</span>
+        </div>
+        <h2>🧬 Liberación Fascial y Cadenas</h2>
+        <p>Biotensegridad, descarga en suelo/pared, movilidad 3D y cadena visceral</p>
+        <div class="segmented-control">
+          <button class="seg-btn active" id="fascia-tab-autotest" onclick="cambiarSubtabFascia('autotest')">🧭 Autotest</button>
+          <button class="seg-btn" id="fascia-tab-practicas" onclick="cambiarSubtabFascia('practicas')">📚 Prácticas</button>
+          <button class="seg-btn" id="fascia-tab-sesiones" onclick="cambiarSubtabFascia('sesiones')">▶️ Sesiones</button>
+          <button class="seg-btn" id="fascia-tab-teoria" onclick="cambiarSubtabFascia('teoria')">🧠 Guía</button>
+          <button class="seg-btn" id="fascia-tab-diario" onclick="cambiarSubtabFascia('diario')">📓 Diario</button>
+        </div>
+      </div>
+
+      <!-- SUBPESTAÑA 1: AUTOTEST POSTURAL Y MAPA DE LOS 9 CUADRANTES -->
+      <div id="fascia-panel-autotest">
+        <div class="card">
+          <h3>🧭 1. ¿Qué necesitas hoy? (Momento y Señales)</h3>
+          <p class="muted">Marca tu momento actual (antes o después de entrenar) y las tensiones que notas para recibir una recomendación personalizada:</p>
+          <div id="fascia-autotest-opciones" class="list-stack mt-1"></div>
+          <button class="btn-primary-full mt-1" onclick="evaluarAutotestFascia()">🔍 Obtener Protocolo Recomendado</button>
+          <div id="fascia-autotest-resultado" class="mt-1"></div>
+        </div>
+
+        <div class="card">
+          <h3>🗺️ 2. Mapa de los 9 Cuadrantes Abdominales (Busquet)</h3>
+          <p class="muted">Toca un cuadrante si notas pesadez, tirantez o rigidez abdominal para ver qué cadena muscular y zona de espalda influye:</p>
+          <div id="fascia-cuadrantes-grid" class="cuadrantes-grid mt-1"></div>
+          <div id="fascia-cuadrante-detalle" class="mt-1"></div>
+        </div>
+
+        <details class="guia-box">
+          <summary>⚠️ Reglas de Seguridad Clínica y Cuándo Consultar al Médico</summary>
+          <p><strong>1. Dolor traumático vs. crónico:</strong> Si el dolor apareció de golpe tras una caída o golpe, empeora con el movimiento suave o hay inflamación aguda/fiebre, no fuerces y consulta al médico.</p>
+          <p><strong>2. Permitir, no forzar:</strong> Nunca busques dolor agudo, calambre ni sensación de desgarro. En cadenas defensivas (hombros cerrados), empieza suavemente por manos o pies.</p>
+          <p><strong>3. Antes de entrenar fuerza o BJJ:</strong> Evita estiramientos estáticos largos (1-3 min) antes de luchar o levantar pesado para no dormir los muelles elásticos.</p>
+        </details>
+      </div>
+
+      <!-- SUBPESTAÑA 2: CATÁLOGO DE 80 PRÁCTICAS (65 GOMARÍZ + 15 COMPLEMENTARIAS) -->
+      <div id="fascia-panel-practicas" style="display:none;">
+        <div class="card">
+          <input type="text" id="fascia-buscar" placeholder="🔍 Buscar práctica (ej. psoas, pared, pelota, tobillo, ATM)..." oninput="renderFasciaPracticas()" />
+          <div class="form-grid-3 mt-1">
+            <select id="fascia-filtro-cadena" onchange="renderFasciaPracticas()">
+              <option value="">Todas las cadenas</option>
+              <option value="Posterior">Cadena Posterior</option>
+              <option value="Anterior">Cadena Anterior</option>
+              <option value="Cruzada">Cadenas Cruzadas / Lateral</option>
+              <option value="Visceral">Visceral / Diafragma</option>
+              <option value="Global">Global / 3D</option>
+            </select>
+            <select id="fascia-filtro-material" onchange="renderFasciaPracticas()">
+              <option value="">Todo el material</option>
+              <option value="Sin material">Sin material</option>
+              <option value="Pared">Pared</option>
+              <option value="Toalla">Toalla enrollada</option>
+              <option value="Pelota">Pelota</option>
+              <option value="Tubo">Tubo / Rodillo</option>
+              <option value="Cinta">Cinta / Cinturón</option>
+              <option value="Bastón">Bastón</option>
+              <option value="Taco">Taco / Saquito / Silla</option>
+            </select>
+            <select id="fascia-filtro-momento" onchange="renderFasciaPracticas()">
+              <option value="">Cualquier momento</option>
+              <option value="Pre-entreno">Pre-entreno (Activar)</option>
+              <option value="Post-entreno">Post-entreno / Noche</option>
+              <option value="Cualquier momento">Cualquier momento</option>
+            </select>
+          </div>
+          <div class="flex-between mt-1">
+            <small class="muted" id="fascia-contador-practicas">Mostrando 80 prácticas</small>
+            <button class="btn-ghost-sm" onclick="limpiarFiltrosFascia()">↺ Limpiar filtros</button>
+          </div>
+        </div>
+        <div id="fascia-practicas-lista" class="list-stack"></div>
+      </div>
+
+      <!-- SUBPESTAÑA 3: SESIONES GUIADAS PASO A PASO (7 GOMARÍZ + 6 PROTOCOLOS) -->
+      <div id="fascia-panel-sesiones" style="display:none;">
+        <!-- Reproductor Activo de Sesión (Oculto hasta elegir una sesión) -->
+        <div id="fascia-runner" class="card" style="display:none; border:2px solid var(--primary);">
+          <div class="flex-between">
+            <div>
+              <span class="badge-blue" id="fses-progreso">Paso 1 / 8</span>
+              <h3 id="fses-titulo" style="margin:0.35rem 0 0;">Sesión Guiada</h3>
+            </div>
+            <button class="btn-ghost-sm" onclick="cerrarRunnerFascia()">Cerrar ✕</button>
+          </div>
+
+          <div class="facial-active-box">
+            <div id="fses-paso-nombre" class="fac-ej-name">Nombre de la práctica</div>
+            <div id="fses-lado-badge" class="mt-1"></div>
+            <div id="fses-timer" class="timer-big-dark">01:30</div>
+            <div class="btn-row-2">
+              <button class="btn-primary-full" id="btn-fses-play" onclick="toggleTimerSesionFascia()">▶ Iniciar</button>
+              <button class="btn-outline-full" onclick="siguientePasoSesionFascia()">Siguiente paso →</button>
+            </div>
+          </div>
+
+          <div id="fses-pasos-texto" class="anat-datos"></div>
+          <div id="fses-respiracion-texto" class="guia-box mt-1" style="font-size:0.86rem;"></div>
+
+          <div class="btn-row-2 mt-1">
+            <button class="btn-ghost-sm" onclick="anteriorPasoSesionFascia()">← Anterior</button>
+            <button class="btn-primary-full" style="background:#10b981;" onclick="finalizarSesionFascia()">✔ Completar y Guardar</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>▶️ Protocolos Temáticos y Sesiones de Gomaríz</h3>
+          <p class="muted">Elige una secuencia guiada con temporizador automático y cambio de lado izquierdo/derecho:</p>
+          <div class="quick-strip mt-1">
+            <button class="quick-chip active" onclick="filtrarSesionesFascia('Todas', this)">Todas (13)</button>
+            <button class="quick-chip" onclick="filtrarSesionesFascia('Protocolo Temático', this)">⚡ Protocolos Rápidos (6)</button>
+            <button class="quick-chip" onclick="filtrarSesionesFascia('Gomaríz Oficial', this)">📖 Sesiones Gomaríz (7)</button>
+          </div>
+        </div>
+        <div id="fascia-sesiones-lista" class="list-stack"></div>
+      </div>
+
+      <!-- SUBPESTAÑA 4: GUÍA TEÓRICA Y TARJETAS DE CADENAS (FLASHCARDS) -->
+      <div id="fascia-panel-teoria" style="display:none;">
+        <div class="card">
+          <div class="flex-between mb-1">
+            <h3 style="margin:0;">🧠 Tarjetas de Ciencia Fascial y Cadenas</h3>
+            <span class="badge-blue" id="fascia-teoria-contador">1 / 14</span>
+          </div>
+          <div class="quick-strip mb-1">
+            <button class="quick-chip active" onclick="filtrarTeoriaFascia('Todas', this)">Todas</button>
+            <button class="quick-chip" onclick="filtrarTeoriaFascia('Biología Fascial', this)">Biología</button>
+            <button class="quick-chip" onclick="filtrarTeoriaFascia('Entrenamiento', this)">Entrenamiento</button>
+            <button class="quick-chip" onclick="filtrarTeoriaFascia('Cadenas Busquet', this)">Busquet</button>
+            <button class="quick-chip" onclick="filtrarTeoriaFascia('Método G.D.S.', this)">G.D.S.</button>
+          </div>
+          <div id="fascia-teoria-card" class="flashcard-panel" onclick="voltearTarjetaTeoriaFascia()"></div>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-outline-full" onclick="anteriorTarjetaTeoriaFascia()">← Anterior</button>
+            <button class="btn-primary-full" onclick="siguienteTarjetaTeoriaFascia()">Siguiente →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBPESTAÑA 5: DIARIO FASCIAL Y RELOJ DE RECUPERACIÓN TISULAR -->
+      <div id="fascia-panel-diario" style="display:none;">
+        <!-- Avisos automáticos de ventana biológica (6 h colágeno / 48-72 h remodelación) -->
+        <div id="fascia-reloj-biologico"></div>
+
+        <div class="card">
+          <h3>📓 Registrar Sesión o Autoliberación Fascial</h3>
+          <div class="form-grid">
+            <div>
+              <label>Zona principal trabajada</label>
+              <select id="fascia-d-zona">
+                <option value="Global / Cuerpo Completo">Global / Cuerpo Completo</option>
+                <option value="Espalda y Lumbar">Espalda y Lumbar</option>
+                <option value="Cadera, Psoas y Glúteos">Cadera, Psoas y Glúteos</option>
+                <option value="Piernas y Pies">Piernas y Pies</option>
+                <option value="Hombros, Pecho y Brazos">Hombros, Pecho y Brazos</option>
+                <option value="Cuello, Cráneo y Mandíbula (ATM)">Cuello, Cráneo y Mandíbula (ATM)</option>
+                <option value="Diafragma y Abdomen (Visceral)">Diafragma y Abdomen (Visceral)</option>
+              </select>
+            </div>
+            <div>
+              <label>Tipo de trabajo realizado</label>
+              <select id="fascia-d-tipo-trabajo">
+                <option value="Estiramiento en descarga">Estiramiento global en descarga</option>
+                <option value="Descarga profunda (Pelota/Rodillo)">Descarga profunda con pelota/rodillo (48-72h)</option>
+                <option value="Activación elástica 3D">Activación elástica 3D pre-entreno</option>
+                <option value="Carga tendinosa (10 min)">Microsesión carga tendinosa 10 min (6h)</option>
+              </select>
+            </div>
+            <div>
+              <label>Tipo de sensación inicial</label>
+              <select id="fascia-d-sensacion">
+                <option value="Rigidez sorda (Muscular)">Rigidez sorda (más muscular)</option>
+                <option value="Tirantez / Pinchazo / Ardor (Fascial)">Tirantez / Pinchazo / Ardor (más fascial)</option>
+                <option value="Bloqueo respiratorio / Costal">Bloqueo respiratorio / Costal</option>
+                <option value="Preventivo / Sin dolor">Preventivo / Sin molestias</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid mt-1">
+            <div>
+              <label>Tensión / Molestia ANTES: <strong id="fascia-d-pre-val">6</strong>/10</label>
+              <input type="range" id="fascia-d-pre" min="0" max="10" value="6" oninput="document.getElementById('fascia-d-pre-val').textContent=this.value" />
+            </div>
+            <div>
+              <label>Tensión / Molestia DESPUÉS: <strong id="fascia-d-post-val">2</strong>/10</label>
+              <input type="range" id="fascia-d-post" min="0" max="10" value="2" oninput="document.getElementById('fascia-d-post-val').textContent=this.value" />
+            </div>
+          </div>
+
+          <label>Cambios observados al ponerte de pie (pisada, respiración, altura, calma)</label>
+          <div class="voice-row">
+            <textarea id="fascia-d-notas" rows="2" placeholder="Ej. Noto los pies más apoyados, el pecho más abierto y menos tensión lumbar..."></textarea>
+            <button class="btn-mic" onclick="dictarPorVoz('fascia-d-notas')">🎤</button>
+          </div>
+          <button class="btn-primary-full" onclick="guardarDiarioFascial()">💾 Guardar en Diario y Sumar al Día</button>
+        </div>
+
+        <div id="fascia-diario-lista" class="list-stack"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
          PESTALLA 3: MENTE (RESPIRACIÓN CALMA/FOCO/ENERGÍA, APNEA, ESTUDIO, ANATOMÍA)
          ===================================================================== -->
     <section id="view-respiracion" class="view">
@@ -1470,11 +1683,76 @@
     </div>
   </div>
 
+  <!-- MODAL 11: DETALLE DE PRÁCTICA FASCIAL + TEMPORIZADOR + 2 FOTOS PROPIAS -->
+  <div id="modal-fascia-practica" class="modal" style="display:none;">
+    <div class="modal-content modal-lg">
+      <div class="flex-between mb-1">
+        <h3 id="fdet-titulo" style="margin:0;">Práctica Fascial</h3>
+        <button class="btn-ghost-sm" onclick="cerrarModalFasciaPractica()">✕</button>
+      </div>
+      <div id="fdet-meta" class="muted mb-1"></div>
+
+      <!-- Interruptor unilateral (por lado) -->
+      <div class="toggle-switch-row">
+        <div>
+          <strong>↔️ Práctica unilateral (por lado)</strong>
+          <small id="fdet-unilateral-desc">Se trabaja primero un lado y luego el otro</small>
+        </div>
+        <label class="switch-pill" style="margin:0;">
+          <input type="checkbox" id="fdet-unilateral-toggle" onchange="actualizarEtiquetaUnilateralFascia()" />
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+
+      <!-- Instrucciones paso a paso y respiración -->
+      <div class="anat-datos">
+        <strong>📋 Preparación y Ejecución paso a paso:</strong>
+        <ol id="fdet-pasos" class="fascia-step-list"></ol>
+        <p id="fdet-respiracion" style="margin-top:0.5rem; color:var(--primary);"></p>
+        <p id="fdet-variantes" class="muted" style="margin-top:0.35rem;"></p>
+      </div>
+
+      <!-- Temporizador rápido dentro de la ficha -->
+      <div class="interval-display mt-1" style="padding:0.75rem;">
+        <span id="fdet-timer-estado">Temporizador de postura</span>
+        <strong id="fdet-timer-clock" style="font-size:1.9rem;">01:30</strong>
+        <div class="btn-row-2 mt-1">
+          <button class="btn-primary-full" id="btn-fdet-timer" onclick="toggleTimerModalFascia()">▶ Iniciar Temporizador</button>
+          <button class="btn-outline-full" onclick="resetTimerModalFascia()">↺ Reiniciar</button>
+        </div>
+      </div>
+
+      <!-- 2 Fotos propias opcionales (guardadas comprimidas en tu nube) -->
+      <details class="guia-box mt-1">
+        <summary>📷 Añadir o ver mis 2 fotos de referencia (Opcional)</summary>
+        <div class="form-grid mt-1">
+          <div class="photo-upload-box">
+            <label>Foto 1 (Posición inicial)</label>
+            <input type="file" accept="image/*" onchange="cargarImagenFascia(event, 1)" />
+            <img id="fdet-prev-1" class="img-preview-thumb" style="display:none;" />
+          </div>
+          <div class="photo-upload-box">
+            <label>Foto 2 (Posición final / detalle)</label>
+            <input type="file" accept="image/*" onchange="cargarImagenFascia(event, 2)" />
+            <img id="fdet-prev-2" class="img-preview-thumb" style="display:none;" />
+          </div>
+        </div>
+      </details>
+
+      <div class="btn-row-2 mt-1">
+        <button class="btn-primary-full" style="background:#10b981;" onclick="confirmarPracticaFasciaRealizada()">✔ Marcar Realizada Hoy</button>
+        <button class="btn-outline-full" onclick="cerrarModalFasciaPractica()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- SCRIPTS MODULARES DE LA APLICACIÓN -->
   <script src="datos.js"></script>
   <script src="app.js"></script>
   <script src="bjj.js"></script>
   <script src="mente_extra.js"></script>
+  <script src="fascia_datos.js"></script>
+  <script src="fascia.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

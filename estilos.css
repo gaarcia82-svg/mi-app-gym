@@ -446,3 +446,88 @@ label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted)
 }
 .best-record-item strong { display: block; font-size: 0.95rem; color: var(--primary); }
 .best-record-item small { font-size: 0.72rem; color: var(--muted); }
+
+/* ============================================================================
+   ESTILOS MÓDULO LIBERACIÓN FASCIAL (FASCIA.JS)
+   ============================================================================ */
+.cuadrantes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+}
+.cuadrante-btn {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 0.65rem 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.cuadrante-btn small {
+  display: block;
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 0.68rem;
+  margin-top: 2px;
+}
+.cuadrante-btn.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+.cuadrante-btn.active small {
+  color: #dbeafe;
+}
+
+.fascia-step-list {
+  margin: 0.45rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.fascia-step-list li {
+  margin-bottom: 0.35rem;
+}
+
+.fascia-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+.fascia-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.16rem 0.5rem;
+  border-radius: 99px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.bio-alert-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid #0d9488;
+  border-radius: 14px;
+  padding: 0.8rem 0.95rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.86rem;
+}
+.bio-alert-card.remodelacion {
+  border-left-color: #f59e0b;
+}
+
+.side-pill {
+  display: inline-block;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-weight: 800;
+  font-size: 0.78rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 99px;
+}

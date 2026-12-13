@@ -190,7 +190,8 @@ const DEFAULT_STATE = {
   // Nuevos bloques integrados sin tocar lo anterior:
   bjjData: { progreso: {}, zfight: [], reels: [], diario: [] },
   estudioHistorial: [],
-  anatomiaFotos: {}
+  anatomiaFotos: {},
+  fasciaData: { diario: [], favoritos: [], fotos: {}, ultimoTest: null }
 };
 
 // --- 9. UTILIDADES DE BÚSQUEDA Y FECHA/HORA ---
@@ -246,7 +247,8 @@ function cargarDB() {
       videos: Array.isArray(parsed.videos) ? parsed.videos : [],
       bjjData: Object.assign({ progreso: {}, zfight: [], reels: [], diario: [] }, parsed.bjjData || {}),
       estudioHistorial: Array.isArray(parsed.estudioHistorial) ? parsed.estudioHistorial : [],
-      anatomiaFotos: parsed.anatomiaFotos || {}
+      anatomiaFotos: parsed.anatomiaFotos || {},
+      fasciaData: Object.assign({ diario: [], favoritos: [], fotos: {}, ultimoTest: null }, parsed.fasciaData || {})
     };
   } catch (e) {
     return JSON.parse(JSON.stringify(DEFAULT_STATE));
