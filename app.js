@@ -441,12 +441,11 @@ function abrirModalRealizarEjercicio(id) {
       actualizarEtiquetaUnilateralReal();
     }
 
-    // Por defecto siempre arranca en "Por Repeticiones"
+    // Siempre arranca en "Por Repeticiones" por defecto
     cambiarTipoMedidaReal('reps');
 
     document.getElementById('real-series').value = 3;
     document.getElementById('real-peso').value = 0;
-    document.getElementById('real-min').value = 5;
     document.getElementById('real-nota-hoy').value = '';
 
     renderMejorRegistroEnFicha(db, ej);
@@ -474,9 +473,11 @@ function confirmarEjercicioRealizado() {
   const series = Number(document.getElementById('real-series').value) || 1;
   const valorCantidad = Number(document.getElementById('real-reps').value) || 1; // Reps o Segundos según pestaña
   const peso = Number(document.getElementById('real-peso').value) || 0;
-  const minutos = Number(document.getElementById('real-min').value) || 5;
-  const segundos = esTiempo ? (valorCantidad * series) : 0;
   const notaHoy = document.getElementById('real-nota-hoy').value.trim();
+
+  // Solo guarda tiempo si está marcada la pestaña "Por Tiempo (seg)"
+  const segundos = esTiempo ? (valorCantidad * series) : 0;
+  const minutos = esTiempo ? Math.max(1, Math.round(segundos / 60)) : 0;
 
   // Comprueba si se bate alguna marca anterior
   const recordsBatidos = [];
