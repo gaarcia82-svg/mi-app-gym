@@ -4,7 +4,7 @@
 // y sin internet, pero SIEMPRE deja pasar libremente los datos de Firebase.
 // ============================================================================
 
-const CACHE_NAME = 'miappgym-v7-fascia';
+const CACHE_NAME = 'miappgym-v6-rutinas';
 const ASSETS = [
   './',
   './index.html',

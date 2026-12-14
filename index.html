@@ -1411,8 +1411,8 @@
   <!-- =====================================================================
        MODALES DE LA APLICACIÓN
        ===================================================================== -->
-  <!-- MODAL 1: REALIZAR UN EJERCICIO SUELTO AL PULSAR EN ÉL -->
 
+<!-- MODAL 1: REALIZAR UN EJERCICIO SUELTO AL PULSAR EN ÉL -->
   <div id="modal-realizar-ejercicio" class="modal" style="display:none;">
     <div class="modal-content modal-lg">
       <div class="flex-between mb-1">
@@ -1441,13 +1441,20 @@
         </label>
       </div>
 
+      <!-- Selector limpio para alternar entre Repeticiones (predeterminado) y Tiempo -->
+      <div class="segmented-control dark-seg mb-1">
+        <button type="button" class="seg-btn active" id="real-tipo-reps-btn" onclick="cambiarTipoMedidaReal('reps')">🔢 Por Repeticiones</button>
+        <button type="button" class="seg-btn" id="real-tipo-tiempo-btn" onclick="cambiarTipoMedidaReal('tiempo')">⏱ Por Tiempo (seg)</button>
+      </div>
+      <input type="hidden" id="real-tipo-medida" value="reps" />
+
       <div class="form-grid-3 mt-1">
         <label>Series<input type="number" id="real-series" value="3" min="1" /></label>
-        <label id="real-reps-label">Repeticiones<input type="number" id="real-reps" value="10" min="1" /></label>
+        <label><span id="real-reps-label">Repeticiones</span><input type="number" id="real-reps" value="10" min="1" /></label>
         <label>Peso (Kg)<input type="number" id="real-peso" value="0" min="0" step="0.5" /></label>
       </div>
       <div class="form-grid mt-1">
-        <label>Tiempo / Duración (min)<input type="number" id="real-min" value="5" min="1" /></label>
+        <label>Duración total sesión (min)<input type="number" id="real-min" value="5" min="1" /></label>
         <label>Notas de hoy<input type="text" id="real-nota-hoy" placeholder="Sensaciones..." /></label>
       </div>
 
@@ -1542,20 +1549,35 @@
     </div>
   </div>
 
-  <!-- MODAL 4: EDITOR DE RUTINAS -->
+<!-- MODAL 4: EDITOR DE RUTINAS (BUSCADOR CON CHECKBOX + ORDENAR + FILA LIBRE) -->
   <div id="modal-rutina-editor" class="modal" style="display:none;">
     <div class="modal-content modal-lg">
-      <h3 id="ed-rut-titulo-modal">Editar Rutina</h3>
-      <input type="text" id="ed-rut-nombre" placeholder="Nombre de la rutina (ej. Gemini A)" />
-      <div class="mt-1">
-        <input type="text" id="ed-buscar-coincidente" placeholder="🔍 Escribe palabras del ejercicio para añadirlo..." oninput="filtrarPickerRutina()" />
-        <div id="ed-coincidencias-box" class="coincidencias-list"></div>
+      <div class="flex-between mb-1">
+        <h3 id="ed-rut-titulo-modal" style="margin:0;">Editar Rutina</h3>
+        <button class="btn-ghost-sm" onclick="cerrarModalEditor()">✕</button>
       </div>
-      <div id="ed-rut-ejercicios" class="list-stack mt-1" style="max-height:38vh; overflow-y:auto;"></div>
-      <button class="btn-outline-full mt-1" onclick="agregarFilaEditor()">+ Añadir Fila Libre</button>
+
+      <label>Nombre de la rutina</label>
+      <input type="text" id="ed-rut-nombre" placeholder="Nombre de la rutina (ej. Gemini A)" />
+
+      <!-- Buscador de ejercicios del catálogo con casilla de verificación (checkbox) -->
+      <div class="mt-1">
+        <label>🔍 Buscar en tu catálogo y marcar con check para añadir/quitar:</label>
+        <input type="text" id="ed-buscar-coincidente" placeholder="Escribe músculo o nombre (sin tildes)..." oninput="filtrarPickerRutina()" />
+        <div id="ed-coincidencias-box" class="checklist-picker-box"></div>
+      </div>
+
+      <!-- Lista de ejercicios seleccionados en la rutina (arrastrables para cambiar orden) -->
+      <div class="flex-between mt-1">
+        <label style="margin:0;">📋 Ejercicios en esta rutina (arrastra ☰ o usa ▲▼ para ordenar):</label>
+      </div>
+      <div id="ed-rut-ejercicios" class="list-stack mt-1" style="max-height:34vh; overflow-y:auto;"></div>
+
+      <button type="button" class="btn-outline-full mt-1" onclick="agregarFilaEditor()">+ Añadir ejercicio manual (si no está en la lista)</button>
+
       <div class="btn-row-2 mt-1">
-        <button class="btn-primary-full" onclick="guardarRutinaEditada()">GUARDAR RUTINA</button>
-        <button class="btn-outline-full" onclick="cerrarModalEditor()">CANCELAR</button>
+        <button type="button" class="btn-primary-full" onclick="guardarRutinaEditada()">💾 GUARDAR RUTINA</button>
+        <button type="button" class="btn-outline-full" onclick="cerrarModalEditor()">CANCELAR</button>
       </div>
     </div>
   </div>
@@ -1688,7 +1710,10 @@
     <div class="modal-content modal-lg">
       <div class="flex-between mb-1">
         <h3 id="fdet-titulo" style="margin:0;">Práctica Fascial</h3>
-        <button class="btn-ghost-sm" onclick="cerrarModalFasciaPractica()">✕</button>
+        <div style="display:flex; gap:0.35rem;">
+          <button class="btn-ghost-sm" onclick="verAnatomiaDePracticaFascial()">🦴 Anatomía</button>
+          <button class="btn-ghost-sm" onclick="cerrarModalFasciaPractica()">✕</button>
+        </div>
       </div>
       <div id="fdet-meta" class="muted mb-1"></div>
 

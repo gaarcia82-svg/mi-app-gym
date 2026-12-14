@@ -323,22 +323,20 @@ function renderCatalogoEjercicios() {
 
 // --- REALIZAR EJERCICIO SUELTO AL PULSAR EN ÉL ---
 
-// Extrae de una sesión guardada en db.sesiones los valores máximos de peso, reps y tiempo
 function extraerMetricasSesion(sesion) {
   const texto = String(sesion.notas || '');
-  const matchReps = texto.match(/(\d+)\s*x\s*(\d+)/i);
+  const matchReps = texto.match(/(\d+)\s*x\s*(\d+)(?!\s*s)/i);
   const reps = matchReps ? (Number(matchReps[2]) || 0) : 0;
 
   const matchPeso = texto.match(/(\d+(?:[.,]\d+)?)\s*kg/i);
   const peso = matchPeso ? Number(String(matchPeso[1]).replace(',', '.')) : 0;
 
   const matchSeg = texto.match(/(\d+)\s*s(?:eg)?\b/i);
-  const seg = Number(sesion.segundos) || (matchSeg ? Number(matchSeg[1]) : ((Number(sesion.minutos) || 0) * 60));
+  const seg = Number(sesion.segundos) || (matchSeg ? Number(matchSeg[1]) : 0);
 
   return { peso, reps, seg };
 }
 
-// Calcula el mejor registro histórico de un ejercicio a partir de db.sesiones
 function calcularMejorRegistroEjercicio(db, ej) {
   const nombreNorm = normalizarTexto(ej.nombre);
   const registros = (db.sesiones || []).filter(s =>
@@ -360,13 +358,12 @@ function calcularMejorRegistroEjercicio(db, ej) {
   return { mejorPeso, mejoresReps, mejorSeg, totalVeces: registros.length };
 }
 
-// Pinta dentro de la ficha el mejor registro guardado en peso, repeticiones y tiempo
 function renderMejorRegistroEnFicha(db, ej) {
   const box = document.getElementById('real-ej-mejor-registro');
   if (!box) return;
   const best = calcularMejorRegistroEjercicio(db, ej);
   const tiempoFmt = best.mejorSeg >= 60
-    ? `${(best.mejorSeg / 60).toFixed(1)} min`
+    ? `${Math.floor(best.mejorSeg / 60)}m ${best.mejorSeg % 60}s`
     : `${best.mejorSeg} s`;
 
   box.innerHTML = `
@@ -390,7 +387,6 @@ function renderMejorRegistroEnFicha(db, ej) {
   `;
 }
 
-// Actualiza el texto descriptivo del interruptor deslizante unilateral
 function actualizarEtiquetaUnilateralReal() {
   const chk = document.getElementById('real-unilateral-toggle');
   const desc = document.getElementById('real-unilateral-desc');
@@ -400,6 +396,18 @@ function actualizarEtiquetaUnilateralReal() {
     : 'Actívalo si es ejercicio doble y debes trabajar cada lado';
 }
 
+// Alterna entre Repeticiones (predeterminado) y Tiempo (seg) en la ficha de realizar ejercicio
+function cambiarTipoMedidaReal(tipo) {
+  const esTiempo = tipo === 'tiempo';
+  document.getElementById('real-tipo-medida').value = esTiempo ? 'tiempo' : 'reps';
+  document.getElementById('real-tipo-reps-btn').classList.toggle('active', !esTiempo);
+  document.getElementById('real-tipo-tiempo-btn').classList.toggle('active', esTiempo);
+
+  const lbl = document.getElementById('real-reps-label');
+  const inp = document.getElementById('real-reps');
+  if (lbl) lbl.textContent = esTiempo ? 'Segundos por serie' : 'Repeticiones';
+  if (inp) inp.value = esTiempo ? 40 : 10;
+}
 
 function abrirModalRealizarEjercicio(id) {
   try {
@@ -408,73 +416,43 @@ function abrirModalRealizarEjercicio(id) {
     if (!ej) return alert('No se encontró la ficha de este ejercicio.');
     ejercicioSeleccionadoId = id;
 
-    const modal = document.getElementById('modal-realizar-ejercicio');
-    if (!modal) return alert('Falta la ventana modal-realizar-ejercicio en index.html.');
-
-    const tituloEl = document.getElementById('real-ej-titulo');
-    if (tituloEl) tituloEl.textContent = ej.nombre;
-
-    const metaEl = document.getElementById('real-ej-meta');
-    if (metaEl) metaEl.textContent = `${ej.disciplina || 'General'} · ${ej.musculo || 'General'}`;
+    document.getElementById('real-ej-titulo').textContent = ej.nombre;
+    document.getElementById('real-ej-meta').textContent = `${ej.disciplina || 'General'} · ${ej.musculo || 'General'}`;
 
     const notasEl = document.getElementById('real-ej-notas-tecnicas');
-    if (notasEl) {
-      notasEl.textContent = ej.notas || 'Sin notas técnicas adicionales.';
-      notasEl.style.display = ej.notas ? 'block' : 'none';
-    }
+    notasEl.textContent = ej.notas || 'Sin notas técnicas adicionales.';
+    notasEl.style.display = ej.notas ? 'block' : 'none';
 
     const imgsBox = document.getElementById('real-ej-imagenes');
-    if (imgsBox) {
-      if (ej.img1 || ej.img2) {
-        imgsBox.style.display = 'grid';
-        imgsBox.innerHTML = `
-          ${ej.img1 ? `<img src="${ej.img1}" alt="Imagen 1" />` : ''}
-          ${ej.img2 ? `<img src="${ej.img2}" alt="Imagen 2" />` : ''}
-        `;
-      } else {
-        imgsBox.style.display = 'none';
-        imgsBox.innerHTML = '';
-      }
+    if (ej.img1 || ej.img2) {
+      imgsBox.style.display = 'grid';
+      imgsBox.innerHTML = `
+        ${ej.img1 ? `<img src="${ej.img1}" alt="Imagen 1" />` : ''}
+        ${ej.img2 ? `<img src="${ej.img2}" alt="Imagen 2" />` : ''}
+      `;
+    } else {
+      imgsBox.style.display = 'none';
+      imgsBox.innerHTML = '';
     }
 
-    // Interruptor deslizante unilateral (si existe en index.html)
     const chkUni = document.getElementById('real-unilateral-toggle');
     if (chkUni) {
       chkUni.checked = ej.modo === 'unilateral';
-      if (typeof actualizarEtiquetaUnilateralReal === 'function') {
-        actualizarEtiquetaUnilateralReal();
-      }
+      actualizarEtiquetaUnilateralReal();
     }
 
-    const repsLbl = document.getElementById('real-reps-label');
-    if (repsLbl && repsLbl.firstChild) {
-      repsLbl.firstChild.textContent = 'Repeticiones';
-    }
+    // Por defecto siempre arranca en "Por Repeticiones"
+    cambiarTipoMedidaReal('reps');
 
-    const inpReps = document.getElementById('real-reps');
-    if (inpReps) inpReps.value = 10;
+    document.getElementById('real-series').value = 3;
+    document.getElementById('real-peso').value = 0;
+    document.getElementById('real-min').value = 5;
+    document.getElementById('real-nota-hoy').value = '';
 
-    const inpSeries = document.getElementById('real-series');
-    if (inpSeries) inpSeries.value = 3;
-
-    const inpPeso = document.getElementById('real-peso');
-    if (inpPeso) inpPeso.value = 0;
-
-    const inpMin = document.getElementById('real-min');
-    if (inpMin) inpMin.value = 5;
-
-    const inpNota = document.getElementById('real-nota-hoy');
-    if (inpNota) inpNota.value = '';
-
-    // Mejor registro histórico (si la función existe)
-    if (typeof renderMejorRegistroEnFicha === 'function') {
-      renderMejorRegistroEnFicha(db, ej);
-    }
-
-    modal.style.display = 'flex';
+    renderMejorRegistroEnFicha(db, ej);
+    document.getElementById('modal-realizar-ejercicio').style.display = 'flex';
   } catch (err) {
-    console.error('Error abriendo ficha de ejercicio:', err);
-    alert('Aviso al abrir ejercicio: ' + err.message);
+    console.error('Error abriendo ejercicio:', err);
   }
 }
 
@@ -490,32 +468,36 @@ function confirmarEjercicioRealizado() {
 
   const bestAntes = calcularMejorRegistroEjercicio(db, ej);
   const esUnilateral = Boolean(document.getElementById('real-unilateral-toggle')?.checked);
+  const tipoMedida = document.getElementById('real-tipo-medida')?.value || 'reps';
+  const esTiempo = tipoMedida === 'tiempo';
+
   const series = Number(document.getElementById('real-series').value) || 1;
-  const reps = Number(document.getElementById('real-reps').value) || 1;
+  const valorCantidad = Number(document.getElementById('real-reps').value) || 1; // Reps o Segundos según pestaña
   const peso = Number(document.getElementById('real-peso').value) || 0;
   const minutos = Number(document.getElementById('real-min').value) || 5;
-  const segundos = minutos * 60;
+  const segundos = esTiempo ? (valorCantidad * series) : 0;
   const notaHoy = document.getElementById('real-nota-hoy').value.trim();
 
-  // Comprueba si se bate alguna marca anterior (peso, repeticiones o tiempo)
+  // Comprueba si se bate alguna marca anterior
   const recordsBatidos = [];
   if (peso > 0 && peso > bestAntes.mejorPeso) recordsBatidos.push(`Peso (${peso} kg)`);
-  if (reps > 0 && reps > bestAntes.mejoresReps) recordsBatidos.push(`Repeticiones (${reps})`);
-  if (segundos > 0 && segundos > bestAntes.mejorSeg) recordsBatidos.push(`Tiempo (${minutos} min)`);
+  if (!esTiempo && valorCantidad > 0 && valorCantidad > bestAntes.mejoresReps) recordsBatidos.push(`Repeticiones (${valorCantidad})`);
+  if (esTiempo && valorCantidad > 0 && valorCantidad > bestAntes.mejorSeg) recordsBatidos.push(`Tiempo (${valorCantidad}s)`);
 
   const mult = esUnilateral ? 2 : 1;
-  const volumen = (ej.disciplina === 'Hipertrofia') ? (series * reps * peso * mult) : 0;
-  const etiquetaLado = esUnilateral ? 'Unilateral (por lado)' : 'Ambos lados';
+  const volumen = (!esTiempo && ej.disciplina === 'Hipertrofia') ? (series * valorCantidad * peso * mult) : 0;
+  const etiquetaLado = esUnilateral ? 'Unilateral (por lado)' : 'Bilateral';
+  const esquemaTexto = esTiempo ? `${series}x${valorCantidad}s` : `${series}x${valorCantidad}`;
 
   registrarActividadDiaria({
     disciplina: ej.disciplina || 'Ejercicio Realizado',
-    subtipo: `${etiquetaLado} · ${series}x${reps}`,
+    subtipo: `${etiquetaLado} · ${esquemaTexto}`,
     nombre: ej.nombre,
     minutos,
     segundos,
     volumen,
     musculos: { [ej.musculo]: series },
-    notas: `${etiquetaLado} · ${series}x${reps}${peso ? ' · ' + peso + 'kg' : ''} · ${segundos}s${notaHoy ? ' · ' + notaHoy : ''}`
+    notas: `${etiquetaLado} · ${esquemaTexto}${peso ? ' · ' + peso + 'kg' : ''}${notaHoy ? ' · ' + notaHoy : ''}`
   });
 
   beep(740, 0.18);
@@ -869,7 +851,9 @@ function abrirDetalleAsiento(id) {
   document.getElementById('modal-detalle-asiento').style.display = 'flex';
 }
 
-// --- 8. RUTINAS DE HIPERTROFIA Y MODO EN VIVO ---
+// --- 8. RUTINAS DE HIPERTROFIA, REORDENACIÓN Y MODO EN VIVO ---
+let dragSrcIndexRutina = null;
+
 function abrirRutinaDetalle(id) {
   const db = cargarDB();
   if (id) rutinaActivaId = id;
@@ -881,16 +865,30 @@ function abrirRutinaDetalle(id) {
   document.getElementById('rut-titulo').textContent = rut.nombre;
   document.getElementById('rut-resumen').textContent = `${rut.completada || 0} veces terminado | ${Math.round(rut.kgTotales || 0)} kg levantado en total`;
 
-  document.getElementById('rut-lista-ejercicios').innerHTML = rut.ejercicios.map(ej => {
+  const listaEl = document.getElementById('rut-lista-ejercicios');
+  listaEl.innerHTML = rut.ejercicios.map((ej, idx) => {
     const modoTag = ej.modo === 'unilateral' ? 'Por lado' : (ej.modo === 'tiempo' ? 'Tiempo' : 'Bilateral');
     const esquema = ej.modo === 'tiempo' ? `${ej.series} Sets × ${ej.reps} seg` : `${ej.series} Sets × ${ej.reps} Reps`;
     return `
-      <div class="item-row">
-        <div>
-          <strong>${ej.nombre}</strong><br/>
-          <small class="muted">${esquema} · ${modoTag}</small>
+      <div class="item-row draggable-row" draggable="true" data-idx="${idx}"
+           ondragstart="iniciarArrastreRutina(event, ${idx})"
+           ondragover="permitirSoltarRutina(event)"
+           ondragleave="salirArrastreRutina(event)"
+           ondrop="soltarEjercicioRutina(event, ${idx})">
+        <div style="display:flex; align-items:center; gap:0.5rem; flex:1;">
+          <span class="drag-handle" title="Arrastra para mover de posición">☰</span>
+          <div>
+            <strong>${idx + 1}. ${ej.nombre}</strong><br/>
+            <small class="muted">${esquema} · ${modoTag}</small>
+          </div>
         </div>
-        <span class="badge-blue">${ej.musculo}</span>
+        <div style="display:flex; align-items:center; gap:0.45rem;">
+          <span class="badge-blue">${ej.musculo}</span>
+          <div class="order-btns">
+            <button type="button" onclick="moverEjercicioRutinaDirecto(${idx}, -1)" title="Subir posición">▲</button>
+            <button type="button" onclick="moverEjercicioRutinaDirecto(${idx}, 1)" title="Bajar posición">▼</button>
+          </div>
+        </div>
       </div>`;
   }).join('');
 
@@ -898,6 +896,47 @@ function abrirRutinaDetalle(id) {
 }
 
 function seleccionarRutina(id) { abrirRutinaDetalle(id); }
+
+// Funciones de arrastrar y soltar (Drag & Drop) en la vista de detalle de rutina
+function iniciarArrastreRutina(e, idx) {
+  dragSrcIndexRutina = idx;
+  e.currentTarget.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+}
+function permitirSoltarRutina(e) {
+  e.preventDefault();
+  e.currentTarget.classList.add('drag-over');
+}
+function salirArrastreRutina(e) {
+  e.currentTarget.classList.remove('drag-over');
+}
+function soltarEjercicioRutina(e, destIdx) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  document.querySelectorAll('.draggable-row').forEach(el => el.classList.remove('dragging'));
+  if (dragSrcIndexRutina === null || dragSrcIndexRutina === destIdx) return;
+
+  const db = cargarDB();
+  const rut = db.rutinas.find(r => r.id === rutinaActivaId);
+  if (!rut) return;
+  const [movido] = rut.ejercicios.splice(dragSrcIndexRutina, 1);
+  rut.ejercicios.splice(destIdx, 0, movido);
+  guardarDB(db);
+  dragSrcIndexRutina = null;
+  abrirRutinaDetalle(rutinaActivaId);
+}
+
+// Botones rápidos ▲ y ▼ para mover de posición con un toque (ideal en móvil)
+function moverEjercicioRutinaDirecto(idx, delta) {
+  const destIdx = idx + delta;
+  const db = cargarDB();
+  const rut = db.rutinas.find(r => r.id === rutinaActivaId);
+  if (!rut || destIdx < 0 || destIdx >= rut.ejercicios.length) return;
+  const [movido] = rut.ejercicios.splice(idx, 1);
+  rut.ejercicios.splice(destIdx, 0, movido);
+  guardarDB(db);
+  abrirRutinaDetalle(rutinaActivaId);
+}
 
 function iniciarEntrenoVivo() {
   const db = cargarDB();
@@ -1050,8 +1089,10 @@ function finalizarEntrenoVivo() {
   abrirRutinaDetalle(rutinaActivaId);
 }
 
-// --- EDITOR DE RUTINAS ---
+// --- EDITOR DE RUTINAS (BUSCADOR CON CHECKBOX + ORDENAR + FILA LIBRE) ---
 let editandoNueva = false;
+let dragSrcEditorFila = null;
+
 function abrirEditorRutina(esNueva) {
   editandoNueva = esNueva;
   const db = cargarDB();
@@ -1060,48 +1101,118 @@ function abrirEditorRutina(esNueva) {
   document.getElementById('ed-rut-titulo-modal').textContent = esNueva ? 'Nueva Rutina' : `Editar ${rut.nombre}`;
   document.getElementById('ed-rut-nombre').value = rut.nombre;
   document.getElementById('ed-buscar-coincidente').value = '';
-  filtrarPickerRutina();
 
   const cont = document.getElementById('ed-rut-ejercicios');
   cont.innerHTML = '';
   rut.ejercicios.forEach(ej => agregarFilaEditor(ej));
+  filtrarPickerRutina();
   document.getElementById('modal-rutina-editor').style.display = 'flex';
 }
 
+// Muestra los ejercicios del catálogo con una casilla (checkbox) que refleja si ya está en la rutina
 function filtrarPickerRutina() {
   const db = cargarDB();
   const q = document.getElementById('ed-buscar-coincidente').value;
   const box = document.getElementById('ed-coincidencias-box');
-  const matches = db.catalogoEjercicios.filter(e => coincideBusqueda(`${e.nombre} ${e.musculo}`, q)).slice(0, 12);
-  box.innerHTML = matches.map(e => `
-    <button type="button" class="coincidencia-chip" onclick="agregarEjercicioPorId('${e.id}')">+ ${e.nombre}</button>
-  `).join('');
+
+  const nombresEnRutina = new Set(
+    [...document.querySelectorAll('#ed-rut-ejercicios .ed-n')].map(inp => normalizarTexto(inp.value))
+  );
+
+  const matches = db.catalogoEjercicios.filter(e => coincideBusqueda(`${e.nombre} ${e.musculo} ${e.disciplina}`, q));
+  box.innerHTML = matches.length ? matches.map(e => {
+    const yaEsta = nombresEnRutina.has(normalizarTexto(e.nombre));
+    return `
+      <label class="checklist-picker-item">
+        <input type="checkbox" ${yaEsta ? 'checked' : ''} onchange="toggleEjercicioDesdePicker('${e.id}', this.checked)" />
+        <div style="flex:1; min-width:0;">
+          <strong style="font-size:0.86rem;">${e.nombre}</strong>
+          <div class="muted" style="font-size:0.74rem;">${e.musculo} · ${e.disciplina}</div>
+        </div>
+      </label>
+    `;
+  }).join('') : '<span class="muted" style="padding:0.4rem;">Sin coincidencias. Usa el botón de abajo para añadirlo manual.</span>';
 }
 
-function agregarEjercicioPorId(id) {
+// Al marcar o desmarcar el check en el buscador, lo añade o quita de la lista de la rutina
+function toggleEjercicioDesdePicker(id, marcado) {
   const db = cargarDB();
   const ej = db.catalogoEjercicios.find(x => x.id === id);
-  if (ej) agregarFilaEditor({ nombre: ej.nombre, musculo: ej.musculo, modo: ej.modo, series: 3, reps: ej.modo === 'tiempo' ? 40 : 10, peso: 20 });
+  if (!ej) return;
+
+  if (marcado) {
+    agregarFilaEditor({
+      nombre: ej.nombre,
+      musculo: ej.musculo,
+      modo: ej.modo === 'unilateral' ? 'unilateral' : 'bilateral',
+      series: 3,
+      reps: 10,
+      peso: 20
+    });
+  } else {
+    const targetNorm = normalizarTexto(ej.nombre);
+    document.querySelectorAll('#ed-rut-ejercicios .ed-fila').forEach(fila => {
+      if (normalizarTexto(fila.querySelector('.ed-n').value) === targetNorm) {
+        fila.remove();
+      }
+    });
+  }
 }
 
 function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilateral', series: 3, reps: 10, peso: 0 }) {
   const db = cargarDB();
   const grupos = db.gruposMusculares || DEFAULT_GRUPOS;
   const div = document.createElement('div');
-  div.className = 'card ed-fila';
+  div.className = 'card ed-fila draggable-row';
+  div.draggable = true;
   div.style.padding = '0.7rem';
+
+  // Eventos para arrastrar y reordenar dentro del modal
+  div.addEventListener('dragstart', (e) => {
+    dragSrcEditorFila = div;
+    div.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  div.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    div.classList.add('drag-over');
+  });
+  div.addEventListener('dragleave', () => div.classList.remove('drag-over'));
+  div.addEventListener('drop', (e) => {
+    e.preventDefault();
+    div.classList.remove('drag-over');
+    if (dragSrcEditorFila && dragSrcEditorFila !== div) {
+      const cont = document.getElementById('ed-rut-ejercicios');
+      const hijos = [...cont.children];
+      if (hijos.indexOf(dragSrcEditorFila) < hijos.indexOf(div)) {
+        cont.insertBefore(dragSrcEditorFila, div.nextSibling);
+      } else {
+        cont.insertBefore(dragSrcEditorFila, div);
+      }
+    }
+  });
+  div.addEventListener('dragend', () => {
+    div.classList.remove('dragging');
+    dragSrcEditorFila = null;
+  });
+
   div.innerHTML = `
-    <div class="flex-between">
-      <input class="ed-n" placeholder="Ejercicio" value="${ej.nombre}" />
-      <button type="button" class="btn-ghost-sm" onclick="this.closest('.ed-fila').remove()">✕</button>
+    <div class="flex-between" style="gap:0.4rem;">
+      <span class="drag-handle" title="Arrastra para mover">☰</span>
+      <input class="ed-n" style="flex:1;" placeholder="Nombre del ejercicio" value="${ej.nombre}" oninput="filtrarPickerRutina()" />
+      <div class="order-btns">
+        <button type="button" onclick="moverFilaEditor(this, -1)" title="Subir">▲</button>
+        <button type="button" onclick="moverFilaEditor(this, 1)" title="Bajar">▼</button>
+      </div>
+      <button type="button" class="btn-ghost-sm" onclick="this.closest('.ed-fila').remove(); filtrarPickerRutina();">✕</button>
     </div>
     <div class="form-grid mt-1" style="margin-bottom:0;">
       <select class="ed-m">
         ${grupos.map(g => `<option value="${g}" ${ej.musculo === g ? 'selected' : ''}>${g}</option>`).join('')}
       </select>
       <select class="ed-modo">
-        <option value="bilateral" ${ej.modo === 'bilateral' ? 'selected' : ''}>Bilateral</option>
-        <option value="unilateral" ${ej.modo === 'unilateral' ? 'selected' : ''}>Por Lado</option>
+        <option value="bilateral" ${ej.modo === 'bilateral' ? 'selected' : ''}>Bilateral (Reps)</option>
+        <option value="unilateral" ${ej.modo === 'unilateral' ? 'selected' : ''}>Por Lado (Unilateral)</option>
         <option value="tiempo" ${ej.modo === 'tiempo' ? 'selected' : ''}>Por Tiempo (seg)</option>
       </select>
       <input type="number" class="ed-s" value="${ej.series}" placeholder="Series" />
@@ -1109,6 +1220,16 @@ function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilater
       <input type="number" class="ed-p" value="${ej.peso}" placeholder="Kg" />
     </div>`;
   document.getElementById('ed-rut-ejercicios').appendChild(div);
+}
+
+function moverFilaEditor(btn, dir) {
+  const fila = btn.closest('.ed-fila');
+  const cont = document.getElementById('ed-rut-ejercicios');
+  if (dir === -1 && fila.previousElementSibling) {
+    cont.insertBefore(fila, fila.previousElementSibling);
+  } else if (dir === 1 && fila.nextElementSibling) {
+    cont.insertBefore(fila.nextElementSibling, fila);
+  }
 }
 
 function cerrarModalEditor() { document.getElementById('modal-rutina-editor').style.display = 'none'; }
@@ -1138,6 +1259,7 @@ function guardarRutinaEditada() {
   cerrarModalEditor();
   abrirRutinaDetalle(rutinaActivaId);
 }
+
 // --- 9. DISCIPLINAS: ISOMÉTRICOS, CARDIO/HIIT, YOGA FACIAL, VÍDEOS ---
 function abrirIsometricos() {
   abrirDisciplina('Fuerza Funcional e Isométricos', 'isometricos');
