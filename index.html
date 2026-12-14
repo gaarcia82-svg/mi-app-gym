@@ -1548,6 +1548,7 @@
   </div>
 
 <!-- MODAL 4: EDITOR DE RUTINAS (BUSCADOR CON CHECKBOX + ORDENAR + FILA LIBRE) -->
+
   <div id="modal-rutina-editor" class="modal" style="display:none;">
     <div class="modal-content modal-lg">
       <div class="flex-between mb-1">
@@ -1558,11 +1559,14 @@
       <label>Nombre de la rutina</label>
       <input type="text" id="ed-rut-nombre" placeholder="Nombre de la rutina (ej. Gemini A)" />
 
-      <!-- Buscador de ejercicios del catálogo con casilla de verificación (checkbox) -->
+      <!-- Buscador visual de ejercicios del catálogo (texto + grupo muscular + fotos + check) -->
       <div class="mt-1">
         <label>🔍 Buscar en tu catálogo y marcar con check para añadir/quitar:</label>
-        <input type="text" id="ed-buscar-coincidente" placeholder="Escribe músculo o nombre (sin tildes)..." oninput="filtrarPickerRutina()" />
-        <div id="ed-coincidencias-box" class="checklist-picker-box"></div>
+        <div class="form-grid" style="margin-bottom:0.35rem;">
+          <input type="text" id="ed-buscar-coincidente" placeholder="Buscar por nombre o palabra (sin tildes)..." oninput="filtrarPickerRutina()" />
+          <select id="ed-filtro-musculo" onchange="filtrarPickerRutina()"></select>
+        </div>
+        <div id="ed-coincidencias-box" class="checklist-picker-box" style="max-height:230px;"></div>
       </div>
 
       <!-- Lista de ejercicios seleccionados en la rutina (arrastrables para cambiar orden) -->
