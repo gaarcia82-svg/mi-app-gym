@@ -452,21 +452,26 @@
     <!-- =====================================================================
          PESTALLA 2C: ENTRENAMIENTO EN VIVO
          ===================================================================== -->
-    <section id="view-entreno-vivo" class="view">
+   <section id="view-entreno-vivo" class="view">
       <div class="live-topbar">
         <button class="btn-ghost-sm" onclick="cancelarEntrenoVivo()">← Salir</button>
         <div class="live-clock-box">
           <small id="live-rut-nombre">Gemini A</small>
           <strong id="live-stopwatch">00:00</strong>
         </div>
-        <button class="btn-timer-pill" onclick="iniciarTimerDescanso(60)">⏱ 60s</button>
+        <div style="display:flex; gap:0.35rem; align-items:center;">
+          <button type="button" id="btn-live-voz" class="btn-voice-toggle active" onclick="toggleVozEntrenoVivo()" title="Activar o silenciar cuenta atrás por voz">🔊 Voz</button>
+          <button type="button" id="btn-live-descanso-top" class="btn-timer-pill" onclick="toggleDescansoManual(60)">⏳ Descanso</button>
+        </div>
       </div>
 
+      <!-- Barra activa de descanso o cronómetro de serie por tiempo -->
       <div id="rest-timer-bar" class="rest-bar" style="display:none;">
-        <span id="rest-bar-label">⏳ Temporizador: <strong>00:60</strong></span>
+        <span id="rest-bar-label">⏳ Descanso: <strong>01:00</strong></span>
         <div class="rest-controls">
-          <button onclick="ajustarTimerDescanso(15)">+15s</button>
-          <button onclick="detenerTimerDescanso()">✕</button>
+          <button type="button" onclick="ajustarTimerDescanso(-15)">-15s</button>
+          <button type="button" onclick="ajustarTimerDescanso(15)">+15s</button>
+          <button type="button" onclick="detenerTimerDescanso()">⏹ Parar</button>
         </div>
       </div>
 

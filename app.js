@@ -1028,11 +1028,41 @@ function iniciarEntrenoVivo() {
   navegar('entreno-vivo');
 }
 
+// --- MOTOR DE VOZ EN ESPAÑOL Y CRONÓMETRO DE SERIES / DESCANSO ---
+let vozEntrenoActiva = true;
+let serieTiempoInt = null;
+let serieTiempoActiva = null; // { ei, si, fase: 'prep'|'work', segRest }
+let restTimerActivo = false;
+
+function toggleVozEntrenoVivo() {
+  vozEntrenoActiva = !vozEntrenoActiva;
+  const btn = document.getElementById('btn-live-voz');
+  if (btn) {
+    btn.textContent = vozEntrenoActiva ? '🔊 Voz' : '🔇 Mudo';
+    btn.classList.toggle('active', vozEntrenoActiva);
+  }
+}
+
+// Lee en voz alta números o avisos cortos en español sin bloquear la pantalla
+function hablarEnVivo(texto) {
+  if (!vozEntrenoActiva || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const msg = new SpeechSynthesisUtterance(String(texto));
+    msg.lang = 'es-ES';
+    msg.rate = 1.15;
+    msg.pitch = 1.0;
+    window.speechSynthesis.speak(msg);
+  } catch {}
+}
+
 function renderEntrenoVivo() {
   if (!entrenoVivo) return;
   document.getElementById('live-ejercicios-container').innerHTML = entrenoVivo.ejercicios.map((ej, ei) => {
     const hechos = ej.sets.filter(s => s.done).length;
-    const uLabel = ej.modo === 'tiempo' ? 'Seg' : (ej.modo === 'unilateral' ? 'Izq/Der' : 'Reps');
+    const esTiempo = ej.modo === 'tiempo';
+    const uLabel = esTiempo ? 'Seg' : (ej.modo === 'unilateral' ? 'Izq/Der' : 'Reps');
+
     return `
       <div class="card">
         <div class="flex-between mb-1">
@@ -1040,26 +1070,168 @@ function renderEntrenoVivo() {
             <strong>${ej.nombre}</strong>
             <div class="muted">${hechos}/${ej.sets.length} terminado · ${ej.modo.toUpperCase()}</div>
           </div>
-          ${ej.modo === 'tiempo' ? `<button class="btn-timer-pill" onclick="iniciarTimerDescanso(${ej.reps})">⏱ ${ej.reps}s</button>` : ''}
+          <div style="display:flex; gap:0.35rem; align-items:center;">
+            <button type="button" class="btn-timer-pill" onclick="toggleDescansoManual(60)" title="Activar o parar descanso">⏳ 60s</button>
+            <button type="button" class="btn-timer-pill" onclick="toggleDescansoManual(90)" title="Descanso 90s">⏳ 90s</button>
+          </div>
         </div>
+
         <div class="list-stack">
-          ${ej.sets.map((s, si) => `
-            <div class="set-row ${s.done ? 'done' : ''}">
-              <button class="set-check" onclick="toggleSerie(${ei},${si})">${s.done ? '✓' : ''}</button>
-              <strong>${si + 1}</strong>
-              <div class="set-input-wrap">
-                <input type="number" value="${s.peso}" onchange="actualizarValorSerie(${ei},${si},'peso',this.value)" />
-                <span>KG</span>
-              </div>
-              <div class="set-input-wrap">
-                <input type="number" value="${s.reps}" onchange="actualizarValorSerie(${ei},${si},'reps',this.value)" />
-                <span>${uLabel}</span>
-              </div>
-            </div>`).join('')}
+          ${ej.sets.map((s, si) => {
+            const corriendoEsta = serieTiempoActiva && serieTiempoActiva.ei === ei && serieTiempoActiva.si === si;
+            const textoBtnTiempo = corriendoEsta
+              ? (serieTiempoActiva.fase === 'prep'
+                  ? `🟡 Prep ${serieTiempoActiva.segRest}s`
+                  : `⏹ ${fmtMMSS(serieTiempoActiva.segRest)}`)
+              : `▶ ${s.reps}s`;
+
+            return `
+              <div class="set-swipe-wrapper">
+                <div class="set-delete-bg" onclick="eliminarSerieViva(${ei}, ${si})">🗑 Eliminar</div>
+                <div class="set-row set-row-swipeable ${s.done ? 'done' : ''}"
+                     ontouchstart="iniciarSwipeSerie(event)"
+                     ontouchend="finalizarSwipeSerie(event, this)"
+                     onmousedown="iniciarSwipeSerieMouse(event)"
+                     onmouseup="finalizarSwipeSerieMouse(event, this)">
+                  <button type="button" class="set-check" onclick="toggleSerie(${ei},${si})">${s.done ? '✓' : ''}</button>
+                  <strong>${si + 1}</strong>
+                  <div class="set-input-wrap">
+                    <input type="number" value="${s.peso}" onchange="actualizarValorSerie(${ei},${si},'peso',this.value)" />
+                    <span>KG</span>
+                  </div>
+                  ${esTiempo ? `
+                    <div style="display:flex; gap:0.25rem; align-items:center;">
+                      <input type="number" value="${s.reps}" style="width:54px; padding:0.4rem; text-align:center; font-weight:700;" onchange="actualizarValorSerie(${ei},${si},'reps',this.value)" />
+                      <button type="button" class="btn-timer-pill" style="${corriendoEsta ? 'background:#2563eb; color:#fff;' : ''}" onclick="toggleCronometroSerieTiempo(${ei}, ${si})">${textoBtnTiempo}</button>
+                    </div>
+                  ` : `
+                    <div class="set-input-wrap">
+                      <input type="number" value="${s.reps}" onchange="actualizarValorSerie(${ei},${si},'reps',this.value)" />
+                      <span>${uLabel}</span>
+                    </div>
+                  `}
+                </div>
+              </div>`;
+          }).join('')}
         </div>
-        <button class="btn-ghost-sm mt-1" style="width:100%;" onclick="anadirSerieViva(${ei})">+ Añadir una serie</button>
+        <div class="flex-between mt-1">
+          <button type="button" class="btn-ghost-sm" style="flex:1;" onclick="anadirSerieViva(${ei})">+ Añadir serie</button>
+          <small class="muted" style="font-size:0.72rem;">← Desliza una serie para eliminar</small>
+        </div>
       </div>`;
   }).join('');
+}
+
+// --- GESTOS DE DESLIZAR (SWIPE) PARA ELIMINAR UNA SERIE EN EJECUCIÓN ---
+let swipeSerieStartX = 0;
+
+function iniciarSwipeSerie(e) {
+  swipeSerieStartX = e.touches[0].clientX;
+}
+function finalizarSwipeSerie(e, el) {
+  const diff = swipeSerieStartX - e.changedTouches[0].clientX;
+  if (diff > 45) {
+    document.querySelectorAll('.set-row-swipeable.swiped').forEach(r => r.classList.remove('swiped'));
+    el.classList.add('swiped');
+  } else if (diff < -30) {
+    el.classList.remove('swiped');
+  }
+}
+function iniciarSwipeSerieMouse(e) {
+  swipeSerieStartX = e.clientX;
+}
+function finalizarSwipeSerieMouse(e, el) {
+  const diff = swipeSerieStartX - e.clientX;
+  if (diff > 45) {
+    document.querySelectorAll('.set-row-swipeable.swiped').forEach(r => r.classList.remove('swiped'));
+    el.classList.add('swiped');
+  } else if (diff < -30) {
+    el.classList.remove('swiped');
+  }
+}
+
+function eliminarSerieViva(ei, si) {
+  if (!entrenoVivo || !entrenoVivo.ejercicios[ei]) return;
+  if (entrenoVivo.ejercicios[ei].sets.length <= 1) {
+    return alert('Debe quedar al menos 1 serie en el ejercicio.');
+  }
+  if (serieTiempoActiva && serieTiempoActiva.ei === ei && serieTiempoActiva.si === si) {
+    detenerCronometroSerieTiempo();
+  }
+  entrenoVivo.ejercicios[ei].sets.splice(si, 1);
+  beep(420, 0.1);
+  renderEntrenoVivo();
+}
+
+// --- CRONÓMETRO PARA SERIES POR TIEMPO (3s MARGEN + VOZ 10..1 + PITIDO FUERTE) ---
+function detenerCronometroSerieTiempo() {
+  clearInterval(serieTiempoInt);
+  serieTiempoInt = null;
+  serieTiempoActiva = null;
+}
+
+function toggleCronometroSerieTiempo(ei, si) {
+  // Si ya estaba corriendo esta misma serie, la detiene
+  if (serieTiempoActiva && serieTiempoActiva.ei === ei && serieTiempoActiva.si === si) {
+    detenerCronometroSerieTiempo();
+    renderEntrenoVivo();
+    return;
+  }
+
+  // Si había otra serie o un descanso activo, los detiene primero
+  detenerCronometroSerieTiempo();
+  detenerTimerDescanso();
+
+  const duracion = Math.max(3, Number(entrenoVivo.ejercicios[ei].sets[si].reps) || 30);
+  serieTiempoActiva = { ei, si, fase: 'prep', segRest: 3 };
+
+  hablarEnVivo('Preparados, tres');
+  sonidoCuentaAtras321();
+  renderEntrenoVivo();
+
+  serieTiempoInt = setInterval(() => {
+    if (!serieTiempoActiva) return;
+    serieTiempoActiva.segRest--;
+
+    if (serieTiempoActiva.fase === 'prep') {
+      if (serieTiempoActiva.segRest === 2) {
+        hablarEnVivo('dos');
+        sonidoCuentaAtras321();
+      } else if (serieTiempoActiva.segRest === 1) {
+        hablarEnVivo('uno');
+        sonidoCuentaAtras321();
+      } else if (serieTiempoActiva.segRest <= 0) {
+        // Fin de los 3 segundos de margen: empieza el tiempo real del ejercicio
+        serieTiempoActiva.fase = 'work';
+        serieTiempoActiva.segRest = duracion;
+        sonidoInicioTrabajo();
+        hablarEnVivo('Ya');
+      }
+      renderEntrenoVivo();
+      return;
+    }
+
+    // Fase de trabajo real: últimos 10 segundos cantados en voz alta + pitidos
+    const r = serieTiempoActiva.segRest;
+    if (r <= 10 && r >= 1) {
+      hablarEnVivo(String(r));
+      if (r <= 5) {
+        beep(640, 0.09); // 5 pitidos finales (5, 4, 3, 2, 1)
+      }
+    }
+
+    if (r <= 0) {
+      // Pitido largo y fuerte al finalizar + marca la serie como completada
+      beep(980, 0.55);
+      hablarEnVivo('Tiempo, serie completada');
+      entrenoVivo.ejercicios[ei].sets[si].done = true;
+      detenerCronometroSerieTiempo();
+      renderEntrenoVivo();
+      return;
+    }
+
+    renderEntrenoVivo();
+  }, 1000);
 }
 
 function toggleSerie(ei, si) {
@@ -1091,23 +1263,76 @@ function marcarTodosVivos() {
   renderEntrenoVivo();
 }
 
-function iniciarTimerDescanso(seg) {
+// --- DESCANSO ACTIVABLE / DESACTIVABLE AL GUSTO CON VOZ Y PITIDOS ---
+function toggleDescansoManual(seg = 60) {
+  if (restTimerActivo) {
+    detenerTimerDescanso();
+  } else {
+    iniciarTimerDescanso(seg);
+  }
+}
+
+function iniciarTimerDescanso(seg = 60) {
+  detenerCronometroSerieTiempo();
   restSeconds = seg;
-  document.getElementById('rest-timer-bar').style.display = 'flex';
+  restTimerActivo = true;
+
+  const bar = document.getElementById('rest-timer-bar');
+  if (bar) bar.style.display = 'flex';
+  const btnTop = document.getElementById('btn-live-descanso-top');
+  if (btnTop) {
+    btnTop.textContent = '⏹ Parar Desc.';
+    btnTop.style.background = '#fee2e2';
+    btnTop.style.color = '#991b1b';
+  }
+
   clearInterval(restTimerInt);
-  document.getElementById('rest-bar-label').innerHTML = `⏳ Temporizador: <strong>${fmtMMSS(restSeconds)}</strong>`;
+  hablarEnVivo(`Descanso de ${seg} segundos`);
+  document.getElementById('rest-bar-label').innerHTML = `⏳ Descanso: <strong>${fmtMMSS(restSeconds)}</strong>`;
+
   restTimerInt = setInterval(() => {
     restSeconds--;
-    document.getElementById('rest-bar-label').innerHTML = `⏳ Temporizador: <strong>${fmtMMSS(restSeconds)}</strong>`;
+    document.getElementById('rest-bar-label').innerHTML = `⏳ Descanso: <strong>${fmtMMSS(restSeconds)}</strong>`;
+
+    if (restSeconds <= 10 && restSeconds >= 1) {
+      hablarEnVivo(String(restSeconds));
+      if (restSeconds <= 5) beep(580, 0.09);
+    }
+
     if (restSeconds <= 0) {
       clearInterval(restTimerInt);
-      beep(880, 0.35);
-      document.getElementById('rest-bar-label').innerHTML = `✅ ¡Tiempo completado!`;
+      restTimerInt = null;
+      restTimerActivo = false;
+      beep(960, 0.5);
+      hablarEnVivo('Fin del descanso, vamos');
+      document.getElementById('rest-bar-label').innerHTML = `✅ ¡Fin del descanso!`;
+      if (btnTop) {
+        btnTop.textContent = '⏳ Descanso';
+        btnTop.style.background = '';
+        btnTop.style.color = '';
+      }
     }
   }, 1000);
 }
-function ajustarTimerDescanso(delta) { restSeconds += delta; }
-function detenerTimerDescanso() { clearInterval(restTimerInt); document.getElementById('rest-timer-bar').style.display = 'none'; }
+
+function ajustarTimerDescanso(delta) {
+  restSeconds = Math.max(5, restSeconds + delta);
+  document.getElementById('rest-bar-label').innerHTML = `⏳ Descanso: <strong>${fmtMMSS(restSeconds)}</strong>`;
+}
+
+function detenerTimerDescanso() {
+  clearInterval(restTimerInt);
+  restTimerInt = null;
+  restTimerActivo = false;
+  const bar = document.getElementById('rest-timer-bar');
+  if (bar) bar.style.display = 'none';
+  const btnTop = document.getElementById('btn-live-descanso-top');
+  if (btnTop) {
+    btnTop.textContent = '⏳ Descanso';
+    btnTop.style.background = '';
+    btnTop.style.color = '';
+  }
+}
 
 function cancelarEntrenoVivo() {
   if (confirm('¿Salir sin guardar?')) {

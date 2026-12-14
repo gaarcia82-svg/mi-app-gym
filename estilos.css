@@ -607,3 +607,48 @@ label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted)
   flex-shrink: 0;
   margin: 0;
 }
+/* --- ENTRENO EN VIVO: DESLIZAR SERIE PARA ELIMINAR Y CRONÓMETRO POR VOZ --- */
+.set-swipe-wrapper {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.set-delete-bg {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 96px;
+  background: #dc2626;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.82rem;
+  border-radius: 0 12px 12px 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.set-row-swipeable {
+  position: relative;
+  z-index: 2;
+  transition: transform 0.2s ease;
+  touch-action: pan-y;
+}
+.set-row-swipeable.swiped {
+  transform: translateX(-96px);
+}
+.btn-voice-toggle {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 99px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-voice-toggle.active {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border-color: #2563eb;
+}
