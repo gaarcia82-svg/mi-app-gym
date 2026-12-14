@@ -904,44 +904,62 @@ function abrirDetalleAsiento(id) {
 let dragSrcIndexRutina = null;
 
 function abrirRutinaDetalle(id) {
-  const db = cargarDB();
-  if (id) rutinaActivaId = id;
-  const sel = document.getElementById('selector-rutinas');
-  sel.innerHTML = db.rutinas.map(r => `<option value="${r.id}" ${r.id === rutinaActivaId ? 'selected' : ''}>${r.nombre}</option>`).join('');
-  const rut = db.rutinas.find(r => r.id === rutinaActivaId) || db.rutinas[0];
-  rutinaActivaId = rut.id;
+  try {
+    const db = cargarDB();
+    const rutinas = (Array.isArray(db.rutinas) && db.rutinas.length) ? db.rutinas : DEFAULT_RUTINAS;
 
-  document.getElementById('rut-titulo').textContent = rut.nombre;
-  document.getElementById('rut-resumen').textContent = `${rut.completada || 0} veces terminado | ${Math.round(rut.kgTotales || 0)} kg levantado en total`;
+    if (id) rutinaActivaId = id;
+    const rut = rutinas.find(r => r.id === rutinaActivaId) || rutinas[0];
+    rutinaActivaId = rut.id;
 
-  const listaEl = document.getElementById('rut-lista-ejercicios');
-  listaEl.innerHTML = rut.ejercicios.map((ej, idx) => {
-    const modoTag = ej.modo === 'unilateral' ? 'Por lado' : (ej.modo === 'tiempo' ? 'Tiempo' : 'Bilateral');
-    const esquema = ej.modo === 'tiempo' ? `${ej.series} Sets × ${ej.reps} seg` : `${ej.series} Sets × ${ej.reps} Reps`;
-    return `
-      <div class="item-row draggable-row" draggable="true" data-idx="${idx}"
-           ondragstart="iniciarArrastreRutina(event, ${idx})"
-           ondragover="permitirSoltarRutina(event)"
-           ondragleave="salirArrastreRutina(event)"
-           ondrop="soltarEjercicioRutina(event, ${idx})">
-        <div style="display:flex; align-items:center; gap:0.5rem; flex:1;">
-          <span class="drag-handle" title="Arrastra para mover de posición">☰</span>
-          <div>
-            <strong>${idx + 1}. ${ej.nombre}</strong><br/>
-            <small class="muted">${esquema} · ${modoTag}</small>
-          </div>
-        </div>
-        <div style="display:flex; align-items:center; gap:0.45rem;">
-          <span class="badge-blue">${ej.musculo}</span>
-          <div class="order-btns">
-            <button type="button" onclick="moverEjercicioRutinaDirecto(${idx}, -1)" title="Subir posición">▲</button>
-            <button type="button" onclick="moverEjercicioRutinaDirecto(${idx}, 1)" title="Bajar posición">▼</button>
-          </div>
-        </div>
-      </div>`;
-  }).join('');
+    const sel = document.getElementById('selector-rutinas');
+    if (sel) {
+      sel.innerHTML = rutinas.map(r => `<option value="${r.id}" ${r.id === rutinaActivaId ? 'selected' : ''}>${r.nombre}</option>`).join('');
+    }
 
-  navegar('rutina-detalle');
+    const titEl = document.getElementById('rut-titulo');
+    if (titEl) titEl.textContent = rut.nombre || 'Rutina';
+
+    const resEl = document.getElementById('rut-resumen');
+    if (resEl) {
+      resEl.textContent = `${rut.completada || 0} veces terminado | ${Math.round(rut.kgTotales || 0)} kg levantado en total`;
+    }
+
+    const listaEl = document.getElementById('rut-lista-ejercicios');
+    if (listaEl) {
+      const ejercicios = Array.isArray(rut.ejercicios) ? rut.ejercicios : [];
+      listaEl.innerHTML = ejercicios.length ? ejercicios.map((ej, idx) => {
+        const modoTag = ej.modo === 'unilateral' ? 'Por lado' : (ej.modo === 'tiempo' ? 'Tiempo' : 'Bilateral');
+        const esquema = ej.modo === 'tiempo' ? `${ej.series} Sets × ${ej.reps} seg` : `${ej.series} Sets × ${ej.reps} Reps`;
+        return `
+          <div class="item-row draggable-row" draggable="true" data-idx="${idx}"
+               ondragstart="iniciarArrastreRutina(event, ${idx})"
+               ondragover="permitirSoltarRutina(event)"
+               ondragleave="salirArrastreRutina(event)"
+               ondrop="soltarEjercicioRutina(event, ${idx})">
+            <div style="display:flex; align-items:center; gap:0.5rem; flex:1;">
+              <span class="drag-handle" title="Arrastra para mover de posición">☰</span>
+              <div>
+                <strong>${idx + 1}. ${ej.nombre}</strong><br/>
+                <small class="muted">${esquema} · ${modoTag}</small>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.45rem;">
+              <span class="badge-blue">${ej.musculo || 'General'}</span>
+              <div class="order-btns">
+                <button type="button" onclick="moverEjercicioRutinaDirecto(${idx}, -1)" title="Subir posición">▲</button>
+                <button type="button" onclick="moverEjercicioRutinaDirecto(${idx}, 1)" title="Bajar posición">▼</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('') : '<p class="muted">Esta rutina aún no tiene ejercicios. Pulsa "✎ EDITAR RUTINA" para añadirlos.</p>';
+    }
+
+    navegar('rutina-detalle');
+  } catch (err) {
+    console.error('Error abriendo rutina:', err);
+    alert('Aviso al abrir rutina: ' + err.message);
+  }
 }
 
 function seleccionarRutina(id) { abrirRutinaDetalle(id); }
