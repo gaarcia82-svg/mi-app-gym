@@ -598,8 +598,9 @@ function eliminarEjercicioCatalogo(id) {
   renderCatalogoEjercicios();
 }
 
-// --- IMPORTADOR BIBLIOTECA ABIERTA (GIFs EN ESPAÑOL) ---
+// --- IMPORTADOR BIBLIOTECA ABIERTA (GIFs EN ESPAÑOL - CATÁLOGO COMPLETO) ---
 let openLibResultados = [];
+let openLibLimiteVisible = 40; // Muestra de 40 en 40 con botón "Mostrar más" para no trabar el móvil
 
 function inicializarSelectorBibliotecaAbierta() {
   const sel = document.getElementById('openlib-musculo-sel');
@@ -611,11 +612,17 @@ function inicializarSelectorBibliotecaAbierta() {
 async function buscarBibliotecaAbierta() {
   const musc = document.getElementById('openlib-musculo-sel').value;
   const est = document.getElementById('openlib-estado');
-  est.textContent = '⏳ Buscando GIFs animados en español...';
+  openLibLimiteVisible = 40;
+  est.textContent = musc === 'ALL'
+    ? '⏳ Descargando el catálogo entero en español (+1.300 ejercicios)...'
+    : '⏳ Buscando GIFs animados en español...';
   document.getElementById('openlib-resultados').innerHTML = '';
 
-  const urlEs = `https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@main/api/es/muscles/${encodeURIComponent(musc)}.json`;
-  const urlAlt = `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json`;
+  // Si elige "ALL", descarga el catálogo completo en español; si no, solo ese músculo
+  const urlEs = musc === 'ALL'
+    ? 'https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@main/api/es/exercises.json'
+    : `https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@main/api/es/muscles/${encodeURIComponent(musc)}.json`;
+  const urlAlt = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
 
   try {
     const res = await fetch(urlEs);
@@ -625,13 +632,13 @@ async function buscarBibliotecaAbierta() {
       openLibResultados = arr.map((it, i) => ({
         uid: 'ol_' + i,
         nombre: it.name || it.nombre || 'Ejercicio',
-        musculo: 'General',
+        musculo: mapearMusculoAbierto(it.target || it.bodyPart || musc),
         img1: it.gifUrl || '',
         img2: '',
         notas: Array.isArray(it.instructions) ? it.instructions.join(' ') : ''
       }));
-      est.textContent = `✅ ${openLibResultados.length} ejercicios encontrados (ExerciseGymGifsDB español).`;
-      renderResultadosBibliotecaAbierta();
+      est.textContent = `✅ ${openLibResultados.length} ejercicios cargados (ExerciseGymGifsDB español).`;
+      renderResultadosBibliotecaAbierta(true);
       return;
     }
     throw new Error('Fallback');
@@ -640,8 +647,11 @@ async function buscarBibliotecaAbierta() {
       const res2 = await fetch(urlAlt);
       const all = await res2.json();
       const base = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-      const key = musc.split(' ')[0].toLowerCase();
-      openLibResultados = all.filter(x => (x.primaryMuscles || []).some(p => p.toLowerCase().includes(key))).slice(0, 40).map((it, i) => ({
+      const filtrados = musc === 'ALL'
+        ? all
+        : all.filter(x => (x.primaryMuscles || []).some(p => p.toLowerCase().includes(musc.split(' ')[0].toLowerCase())));
+
+      openLibResultados = filtrados.map((it, i) => ({
         uid: 'fb_' + i,
         nombre: it.name,
         musculo: 'General',
@@ -650,28 +660,66 @@ async function buscarBibliotecaAbierta() {
         notas: (it.instructions || []).join(' ')
       }));
       est.textContent = `✅ ${openLibResultados.length} ejercicios con 2 fotos encontrados.`;
-      renderResultadosBibliotecaAbierta();
+      renderResultadosBibliotecaAbierta(true);
     } catch {
       est.textContent = '⚠️ Sin conexión para consultar el repositorio abierto ahora mismo.';
     }
   }
 }
 
-function renderResultadosBibliotecaAbierta() {
+// Traduce automáticamente la zona del repositorio al grupo muscular de tu app
+function mapearMusculoAbierto(zonaRaw) {
+  const z = normalizarTexto(zonaRaw);
+  if (z.includes('pector') || z.includes('pecho') || z.includes('delt') || z.includes('hombro') || z.includes('tricep')) return 'Empuje';
+  if (z.includes('lat') || z.includes('dorsal') || z.includes('trap') || z.includes('bicep') || z.includes('espalda') || z.includes('antebrazo')) return 'Tracción';
+  if (z.includes('quad') || z.includes('cuadricep')) return 'Pierna Anterior';
+  if (z.includes('glut') || z.includes('hamstring') || z.includes('isquio') || z.includes('calv') || z.includes('gemelo')) return 'Cadena Posterior';
+  if (z.includes('ab') || z.includes('core') || z.includes('cuello')) return 'Core / Facial / Cuello';
+  return 'General';
+}
+
+// Muestra los resultados filtrados y permite ir cargando todos sin límite de 30
+function renderResultadosBibliotecaAbierta(resetLimite = false) {
+  if (resetLimite) openLibLimiteVisible = 40;
   const q = document.getElementById('openlib-filtro').value;
-  const list = openLibResultados.filter(x => coincideBusqueda(x.nombre, q)).slice(0, 30);
-  document.getElementById('openlib-resultados').innerHTML = list.map(it => `
+  const coincidencias = openLibResultados.filter(x => coincideBusqueda(`${x.nombre} ${x.musculo} ${x.notas}`, q));
+  const visibles = coincidencias.slice(0, openLibLimiteVisible);
+
+  const box = document.getElementById('openlib-resultados');
+  if (!coincidencias.length) {
+    box.innerHTML = '<p class="muted">No hay ejercicios con ese filtro.</p>';
+    return;
+  }
+
+  let html = visibles.map(it => `
     <div class="item-row">
-      <div style="display:flex; align-items:center; gap:0.6rem; flex:1;">
-        ${it.img1 ? `<img src="${it.img1}" style="width:52px;height:52px;object-fit:contain;border-radius:8px;background:#fff;" />` : ''}
-        <div>
+      <div style="display:flex; align-items:center; gap:0.6rem; flex:1; min-width:0;">
+        ${it.img1 ? `<img src="${it.img1}" loading="lazy" style="width:52px;height:52px;object-fit:contain;border-radius:8px;background:#fff;flex-shrink:0;" />` : ''}
+        <div style="min-width:0;">
           <strong>${it.nombre}</strong>
-          <div class="muted">${(it.notas || '').slice(0, 75)}...</div>
+          <div class="muted">${it.musculo} · ${(it.notas || '').slice(0, 65)}...</div>
         </div>
       </div>
       <button class="btn-pill" onclick="importarDeBibliotecaAbierta('${it.uid}')">+ Añadir</button>
     </div>
   `).join('');
+
+  // Si hay más resultados ocultos (por ejemplo 169 en abdominales o 1.300 en Todos), muestra el botón para cargar más
+  if (coincidencias.length > visibles.length) {
+    const restantes = coincidencias.length - visibles.length;
+    html += `
+      <div class="btn-row-2 mt-1">
+        <button type="button" class="btn-outline-full" onclick="openLibLimiteVisible += 50; renderResultadosBibliotecaAbierta(false);">
+          ⬇️ Ver 50 más (mostrando ${visibles.length} de ${coincidencias.length})
+        </button>
+        <button type="button" class="btn-ghost-sm" onclick="openLibLimiteVisible = ${coincidencias.length}; renderResultadosBibliotecaAbierta(false);">
+          Mostrar los ${restantes} restantes
+        </button>
+      </div>
+    `;
+  }
+
+  box.innerHTML = html;
 }
 
 function importarDeBibliotecaAbierta(uidItem) {
@@ -689,7 +737,7 @@ function importarDeBibliotecaAbierta(uidItem) {
     notas: it.notas
   });
   guardarDB(db);
-  alert(`✅ "${it.nombre}" añadido a tu lista de ejercicios.`);
+  alert(`✅ "${it.nombre}" añadido a tu lista de ejercicios (en ${it.musculo}).`);
 }
 
 // --- IMPORTADOR MASIVO DESDE LIBRO / TEXTO / JSON ---

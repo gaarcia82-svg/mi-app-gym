@@ -158,6 +158,7 @@ const BJJ_CURSOS_ES = [
 
 // Músculos para importar GIFs desde la biblioteca abierta ExerciseGymGifsDB
 const OPEN_LIB_MUSCLES = [
+  { id: 'ALL', label: '🌐 Todos (Catálogo entero +1.300)' },
   { id: 'abs', label: 'Abdominales' },
   { id: 'biceps', label: 'Bíceps' },
   { id: 'calves', label: 'Gemelos / Sóleo' },
