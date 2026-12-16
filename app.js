@@ -1560,9 +1560,7 @@ function finalizarEntrenoVivo() {
   abrirRutinaDetalle(rutinaActivaId);
 }
 
-// --- EDITOR DE RUTINAS (BUSCADOR CON CHECKBOX + ORDENAR + FILA LIBRE) ---
-let editandoNueva = false;
-let dragSrcEditorFila = null;
+
 
 // --- EDITOR DE RUTINAS RÁPIDO Y CÓMODO (PLANTILLAS + ÚLTIMO PESO + ATAJOS) ---
 let editandoNueva = false;
@@ -1879,31 +1877,6 @@ function moverFilaEditor(btn, dir) {
 
 function cerrarModalEditor() { document.getElementById('modal-rutina-editor').style.display = 'none'; }
 
-function guardarRutinaEditada() {
-  const nombre = document.getElementById('ed-rut-nombre').value.trim();
-  if (!nombre) return alert('Ponle un nombre a la rutina.');
-  const ejercicios = [...document.querySelectorAll('.ed-fila')].map(f => ({
-    nombre: f.querySelector('.ed-n').value.trim(),
-    musculo: f.querySelector('.ed-m').value,
-    modo: f.querySelector('.ed-modo').value,
-    series: Number(f.querySelector('.ed-s').value) || 3,
-    reps: Number(f.querySelector('.ed-r').value) || 10,
-    peso: Number(f.querySelector('.ed-p').value) || 0
-  })).filter(e => e.nombre);
-
-  const db = cargarDB();
-  if (editandoNueva) {
-    const nueva = { id: 'rut-' + Date.now(), nombre, completada: 0, kgTotales: 0, ejercicios };
-    db.rutinas.push(nueva);
-    rutinaActivaId = nueva.id;
-  } else {
-    const idx = db.rutinas.findIndex(r => r.id === rutinaActivaId);
-    if (idx >= 0) { db.rutinas[idx].nombre = nombre; db.rutinas[idx].ejercicios = ejercicios; }
-  }
-  guardarDB(db);
-  cerrarModalEditor();
-  abrirRutinaDetalle(rutinaActivaId);
-}
 
 
 function guardarRutinaEditada() {
