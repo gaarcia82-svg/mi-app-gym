@@ -4,7 +4,7 @@
 // y sin internet, pero SIEMPRE deja pasar libremente los datos de Firebase.
 // ============================================================================
 
-const CACHE_NAME = 'miappgym-v6-intimo-roller';
+const CACHE_NAME = 'miappgym-v7-intimo-roller';
 const ASSETS = [
   './',
   './index.html',

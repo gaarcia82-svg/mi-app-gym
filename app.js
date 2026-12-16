@@ -1011,7 +1011,10 @@ function abrirRutinaDetalle(id) {
       const ejercicios = Array.isArray(rut.ejercicios) ? rut.ejercicios : [];
       listaEl.innerHTML = ejercicios.length ? ejercicios.map((ej, idx) => {
         const catEj = (db.catalogoEjercicios || []).find(c => normalizarTexto(c.nombre) === normalizarTexto(ej.nombre));
-        const fotoRut = catEj ? (catEj.img1 || catEj.img2 || '') : '';
+        const fotosRut = typeof obtenerFotosEjercicio === 'function'
+          ? obtenerFotosEjercicio(catEj)
+          : (catEj ? [catEj.img1, catEj.img2].filter(Boolean) : []);
+        const fotoRut = fotosRut[0] || '';
         const modoTag = ej.modo === 'unilateral' ? 'Por lado' : (ej.modo === 'tiempo' ? 'Tiempo' : 'Bilateral');
         const esquema = ej.modo === 'tiempo' ? `${ej.series} Sets × ${ej.reps} seg` : `${ej.series} Sets × ${ej.reps} Reps`;
         return `
@@ -1020,20 +1023,21 @@ function abrirRutinaDetalle(id) {
                ondragover="permitirSoltarRutina(event)"
                ondragleave="salirArrastreRutina(event)"
                ondrop="soltarEjercicioRutina(event, ${idx})">
-            <div style="display:flex; align-items:center; gap:0.5rem; flex:1;">
+            <div style="display:flex; align-items:center; gap:0.5rem; flex:1; min-width:0;">
               <span class="drag-handle" title="Arrastra para mover de posición">☰</span>
-              ${fotoRut ? `<img src="${fotoRut}" alt="${ej.nombre}" style="width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ''}
-              <div>
+              ${fotoRut ? `<img src="${fotoRut}" alt="${ej.nombre}" style="width:42px;height:42px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ''}
+              <div style="min-width:0;">
                 <strong>${idx + 1}. ${ej.nombre}</strong><br/>
-                <small class="muted">${esquema} · ${modoTag}</small>
+                <small class="muted">${esquema} · ${ej.peso || 0} kg · ${modoTag}</small>
               </div>
             </div>
-            <div style="display:flex; align-items:center; gap:0.45rem;">
+            <div class="rut-row-actions">
               <span class="badge-blue">${ej.musculo || 'General'}</span>
               <div class="order-btns">
                 <button type="button" onclick="moverEjercicioRutinaDirecto(${idx}, -1)" title="Subir posición">▲</button>
                 <button type="button" onclick="moverEjercicioRutinaDirecto(${idx}, 1)" title="Bajar posición">▼</button>
               </div>
+              <button type="button" class="btn-ghost-sm" style="color:#dc2626;" onclick="eliminarEjercicioDeRutina(${idx})" title="Quitar de la rutina">🗑</button>
             </div>
           </div>`;
       }).join('') : '<p class="muted">Esta rutina aún no tiene ejercicios. Pulsa "✎ EDITAR RUTINA" para añadirlos.</p>';
@@ -1046,9 +1050,18 @@ function abrirRutinaDetalle(id) {
   }
 }
 
-
-
 function seleccionarRutina(id) { abrirRutinaDetalle(id); }
+
+function eliminarEjercicioDeRutina(idx) {
+  const db = cargarDB();
+  const rut = db.rutinas.find(r => r.id === rutinaActivaId);
+  if (!rut || !Array.isArray(rut.ejercicios) || !rut.ejercicios[idx]) return;
+  const nombreEj = rut.ejercicios[idx].nombre;
+  if (!confirm(`¿Quitar "${nombreEj}" de la rutina "${rut.nombre}"?`)) return;
+  rut.ejercicios.splice(idx, 1);
+  guardarDB(db);
+  abrirRutinaDetalle(rutinaActivaId);
+}
 
 // Funciones de arrastrar y soltar (Drag & Drop) en la vista de detalle de rutina
 function iniciarArrastreRutina(e, idx) {
@@ -1090,6 +1103,7 @@ function moverEjercicioRutinaDirecto(idx, delta) {
   guardarDB(db);
   abrirRutinaDetalle(rutinaActivaId);
 }
+
 
 function iniciarEntrenoVivo() {
   const db = cargarDB();
@@ -1144,21 +1158,34 @@ function hablarEnVivo(texto) {
 
 function renderEntrenoVivo() {
   if (!entrenoVivo) return;
-  document.getElementById('live-ejercicios-container').innerHTML = entrenoVivo.ejercicios.map((ej, ei) => {
+  const db = cargarDB();
+  const catalogo = db.catalogoEjercicios || [];
+
+  let html = entrenoVivo.ejercicios.map((ej, ei) => {
     const hechos = ej.sets.filter(s => s.done).length;
     const esTiempo = ej.modo === 'tiempo';
     const uLabel = esTiempo ? 'Seg' : (ej.modo === 'unilateral' ? 'Izq/Der' : 'Reps');
 
+    const catEj = catalogo.find(c => normalizarTexto(c.nombre) === normalizarTexto(ej.nombre));
+    const fotos = typeof obtenerFotosEjercicio === 'function'
+      ? obtenerFotosEjercicio(catEj)
+      : (catEj ? [catEj.img1, catEj.img2].filter(Boolean) : []);
+    const fotoUrl = fotos[0] || '';
+
     return `
       <div class="card">
         <div class="flex-between mb-1">
-          <div>
-            <strong>${ej.nombre}</strong>
-            <div class="muted">${hechos}/${ej.sets.length} terminado · ${ej.modo.toUpperCase()}</div>
+          <div style="display:flex; align-items:center; gap:0.6rem; flex:1; min-width:0;">
+            ${fotoUrl ? `<img src="${fotoUrl}" alt="${ej.nombre}" style="width:46px; height:46px; object-fit:cover; border-radius:10px; border:1px solid var(--border); flex-shrink:0;" />` : ''}
+            <div style="min-width:0;">
+              <strong>${ej.nombre}</strong>
+              <div class="muted">${hechos}/${ej.sets.length} terminado · ${ej.modo.toUpperCase()}</div>
+            </div>
           </div>
-          <div style="display:flex; gap:0.35rem; align-items:center;">
-            <button type="button" class="btn-timer-pill" onclick="toggleDescansoManual(60)" title="Activar o parar descanso">⏳ 60s</button>
+          <div style="display:flex; gap:0.35rem; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="btn-timer-pill" onclick="toggleDescansoManual(60)" title="Descanso 60s">⏳ 60s</button>
             <button type="button" class="btn-timer-pill" onclick="toggleDescansoManual(90)" title="Descanso 90s">⏳ 90s</button>
+            <button type="button" class="btn-ghost-sm" style="color:#dc2626;" onclick="eliminarEjercicioVivo(${ei})" title="Quitar ejercicio del entreno">🗑 Quitar</button>
           </div>
         </div>
 
@@ -1206,6 +1233,14 @@ function renderEntrenoVivo() {
         </div>
       </div>`;
   }).join('');
+
+  html += `
+    <div class="card" style="margin-bottom:4.5rem;">
+      <button type="button" class="btn-outline-full" onclick="anadirEjercicioVivoDesdeCatalogo()">+ Añadir ejercicio al entrenamiento en vivo</button>
+    </div>
+  `;
+
+  document.getElementById('live-ejercicios-container').innerHTML = html;
 }
 
 // --- GESTOS DE DESLIZAR (SWIPE) PARA ELIMINAR UNA SERIE EN EJECUCIÓN ---
@@ -1248,6 +1283,60 @@ function eliminarSerieViva(ei, si) {
   beep(420, 0.1);
   renderEntrenoVivo();
 }
+
+function eliminarEjercicioVivo(ei) {
+  if (!entrenoVivo || !entrenoVivo.ejercicios[ei]) return;
+  const nombreEj = entrenoVivo.ejercicios[ei].nombre;
+  if (!confirm(`¿Quitar "${nombreEj}" de este entrenamiento?`)) return;
+
+  if (serieTiempoActiva && serieTiempoActiva.ei === ei) {
+    detenerCronometroSerieTiempo();
+  }
+  entrenoVivo.ejercicios.splice(ei, 1);
+  beep(420, 0.1);
+  renderEntrenoVivo();
+}
+
+function anadirEjercicioVivoDesdeCatalogo() {
+  if (!entrenoVivo) return;
+  const db = cargarDB();
+  const cat = db.catalogoEjercicios || [];
+  if (!cat.length) return alert('No hay ejercicios en el catálogo.');
+
+  const filtro = prompt('Escribe parte del nombre del ejercicio a añadir (o deja vacío para ver los primeros):', '');
+  if (filtro === null) return;
+
+  const coincidencias = cat.filter(e => coincideBusqueda(`${e.nombre} ${e.musculo || ''}`, filtro));
+  if (!coincidencias.length) return alert('No se encontraron ejercicios con ese filtro.');
+
+  const opcionesTexto = coincidencias.slice(0, 15).map((e, i) => `${i + 1}. ${e.nombre} (${e.musculo || 'General'})`).join('\n');
+  const eleccion = prompt(`Elige el número del ejercicio a añadir:\n\n${opcionesTexto}`, '1');
+  const idx = Number(eleccion) - 1;
+  const elegido = coincidencias[idx];
+  if (!elegido) return;
+
+  const sug = typeof buscarSugerenciaEjercicio === 'function'
+    ? buscarSugerenciaEjercicio(db, elegido.nombre)
+    : { series: 3, reps: 10, peso: 0 };
+
+  const numSeries = sug.series || 3;
+  const repsBase = elegido.modo === 'tiempo' ? 40 : (sug.reps || 10);
+  const pesoBase = elegido.modo === 'tiempo' ? 0 : (sug.peso || 0);
+
+  entrenoVivo.ejercicios.push({
+    nombre: elegido.nombre,
+    musculo: elegido.musculo || 'General',
+    modo: elegido.modo || 'bilateral',
+    series: numSeries,
+    reps: repsBase,
+    peso: pesoBase,
+    sets: Array.from({ length: numSeries }, () => ({ done: false, peso: pesoBase, reps: repsBase }))
+  });
+
+  beep(680, 0.12);
+  renderEntrenoVivo();
+}
+
 
 // --- CRONÓMETRO PARA SERIES POR TIEMPO (3s MARGEN + VOZ 10..1 + PITIDO FUERTE) ---
 function detenerCronometroSerieTiempo() {
@@ -1475,16 +1564,23 @@ function finalizarEntrenoVivo() {
 let editandoNueva = false;
 let dragSrcEditorFila = null;
 
+// --- EDITOR DE RUTINAS RÁPIDO Y CÓMODO (PLANTILLAS + ÚLTIMO PESO + ATAJOS) ---
+let editandoNueva = false;
+let dragSrcEditorFila = null;
+
 function abrirEditorRutina(esNueva) {
   editandoNueva = esNueva;
   const db = cargarDB();
-  const rut = esNueva ? { nombre: '', ejercicios: [] } : (db.rutinas.find(r => r.id === rutinaActivaId) || db.rutinas[0]);
+  const rutActual = db.rutinas.find(r => r.id === rutinaActivaId) || db.rutinas[0];
+  const rut = esNueva ? { nombre: '', ejercicios: [] } : rutActual;
 
   document.getElementById('ed-rut-titulo-modal').textContent = esNueva ? 'Nueva Rutina' : `Editar ${rut.nombre}`;
-  document.getElementById('ed-rut-nombre').value = rut.nombre;
+  const inpNombre = document.getElementById('ed-rut-nombre');
+  inpNombre.value = esNueva ? '' : rut.nombre;
+  if (esNueva) inpNombre.placeholder = 'Ej. Torso / Pierna / Full Body...';
+
   document.getElementById('ed-buscar-coincidente').value = '';
 
-  // Rellena el desplegable de grupos musculares del buscador
   const selMusc = document.getElementById('ed-filtro-musculo');
   if (selMusc) {
     const grupos = db.gruposMusculares || DEFAULT_GRUPOS;
@@ -1494,18 +1590,94 @@ function abrirEditorRutina(esNueva) {
 
   const cont = document.getElementById('ed-rut-ejercicios');
   cont.innerHTML = '';
-  rut.ejercicios.forEach(ej => agregarFilaEditor(ej));
+
+  const atajosBox = document.createElement('div');
+  atajosBox.className = 'card';
+  atajosBox.style.padding = '0.6rem 0.7rem';
+  atajosBox.style.marginBottom = '0.5rem';
+  atajosBox.innerHTML = `
+    <div class="flex-between" style="gap:0.35rem; flex-wrap:wrap;">
+      <strong id="ed-contador-ej" style="font-size:0.82rem; color:var(--primary);">0 ejercicios en rutina</strong>
+      <div style="display:flex; gap:0.3rem; flex-wrap:wrap;">
+        ${esNueva ? `<button type="button" class="btn-ghost-sm" onclick="clonarRutinaActualEnEditor()">📋 Copiar actual</button>` : ''}
+        <button type="button" class="btn-ghost-sm" onclick="aplicarEsquemaATodos(3, 8)">3×8</button>
+        <button type="button" class="btn-ghost-sm" onclick="aplicarEsquemaATodos(3, 10)">3×10</button>
+        <button type="button" class="btn-ghost-sm" onclick="aplicarEsquemaATodos(4, 12)">4×12</button>
+      </div>
+    </div>
+  `;
+  cont.appendChild(atajosBox);
+
+  (rut.ejercicios || []).forEach(ej => agregarFilaEditor(ej, false));
+  actualizarContadorEditor();
   filtrarPickerRutina();
   document.getElementById('modal-rutina-editor').style.display = 'flex';
 }
 
-// Obtiene cualquier imagen/GIF guardada en el ejercicio (img1, img2, etc.)
+function actualizarContadorEditor() {
+  const lbl = document.getElementById('ed-contador-ej');
+  if (!lbl) return;
+  const total = document.querySelectorAll('#ed-rut-ejercicios .ed-fila').length;
+  lbl.textContent = `${total} ${total === 1 ? 'ejercicio' : 'ejercicios'} en rutina`;
+}
+
+function clonarRutinaActualEnEditor() {
+  const db = cargarDB();
+  const base = db.rutinas.find(r => r.id === rutinaActivaId) || db.rutinas[0];
+  if (!base || !Array.isArray(base.ejercicios)) return;
+  const inpNombre = document.getElementById('ed-rut-nombre');
+  if (inpNombre && !inpNombre.value.trim()) {
+    inpNombre.value = `${base.nombre} (Copia)`;
+  }
+  document.querySelectorAll('#ed-rut-ejercicios .ed-fila').forEach(f => f.remove());
+  base.ejercicios.forEach(ej => agregarFilaEditor(ej, false));
+  actualizarContadorEditor();
+  filtrarPickerRutina();
+}
+
+function aplicarEsquemaATodos(series, reps) {
+  document.querySelectorAll('#ed-rut-ejercicios .ed-fila').forEach(f => {
+    const modo = f.querySelector('.ed-modo')?.value;
+    if (modo !== 'tiempo') {
+      f.querySelector('.ed-s').value = series;
+      f.querySelector('.ed-r').value = reps;
+    }
+  });
+}
+
+function buscarSugerenciaEjercicio(db, nombreEj) {
+  const norm = normalizarTexto(nombreEj);
+  if (!norm) return { series: 3, reps: 10, peso: 0 };
+
+  for (const s of (db.sesiones || [])) {
+    if (normalizarTexto(s.nombre) === norm) {
+      const m = typeof extraerMetricasSesion === 'function' ? extraerMetricasSesion(s) : { peso: 0, reps: 0 };
+      if (m.peso > 0 || m.reps > 0) {
+        return { series: 3, reps: m.reps || 10, peso: m.peso || 0 };
+      }
+    }
+  }
+
+  for (const r of (db.rutinas || [])) {
+    for (const e of (r.ejercicios || [])) {
+      if (normalizarTexto(e.nombre) === norm && (Number(e.peso) > 0 || Number(e.reps) > 0)) {
+        return {
+          series: Number(e.series) || 3,
+          reps: Number(e.reps) || 10,
+          peso: Number(e.peso) || 0
+        };
+      }
+    }
+  }
+
+  return { series: 3, reps: 10, peso: 20 };
+}
+
 function obtenerFotosEjercicio(ej) {
   if (!ej) return [];
   return [ej.img1, ej.img2, ej.imagen, ej.img, ej.gif].filter(Boolean).map(s => String(s).trim());
 }
 
-// Muestra los ejercicios del catálogo con imágenes, grupo muscular, check e icono para ver su ficha
 function filtrarPickerRutina() {
   const db = cargarDB();
   const q = document.getElementById('ed-buscar-coincidente')?.value || '';
@@ -1531,7 +1703,7 @@ function filtrarPickerRutina() {
       </div>` : `<div class="picker-thumb-box"><span class="muted" style="font-size:0.7rem;">Sin img</span></div>`;
 
     return `
-      <div class="checklist-picker-item" style="display:flex; align-items:center; gap:0.5rem;">
+      <div class="checklist-picker-item" style="display:flex; align-items:center; gap:0.5rem; ${yaEsta ? 'border-color:var(--primary);' : ''}">
         <label style="display:flex; align-items:center; gap:0.55rem; flex:1; min-width:0; margin:0; cursor:pointer;">
           <input type="checkbox" ${yaEsta ? 'checked' : ''} onchange="toggleEjercicioDesdePicker('${e.id}', this.checked)" />
           ${fotosHtml}
@@ -1549,7 +1721,6 @@ function filtrarPickerRutina() {
   }).join('') : '<span class="muted" style="padding:0.5rem;">Sin coincidencias. Usa el botón de abajo para añadirlo manual.</span>';
 }
 
-// Abre la ficha del ejercicio ENCIMA del editor de rutinas sin alterar el check
 function verFichaEjercicioDesdePicker(id) {
   const modalFicha = document.getElementById('modal-realizar-ejercicio');
   if (modalFicha) modalFicha.style.zIndex = '75';
@@ -1558,24 +1729,21 @@ function verFichaEjercicioDesdePicker(id) {
   }
 }
 
-
-
-
-// Al marcar o desmarcar el check en el buscador, lo añade o quita de la lista de la rutina
 function toggleEjercicioDesdePicker(id, marcado) {
   const db = cargarDB();
   const ej = db.catalogoEjercicios.find(x => x.id === id);
   if (!ej) return;
 
   if (marcado) {
+    const sug = buscarSugerenciaEjercicio(db, ej.nombre);
     agregarFilaEditor({
       nombre: ej.nombre,
       musculo: ej.musculo,
-      modo: ej.modo === 'unilateral' ? 'unilateral' : 'bilateral',
-      series: 3,
-      reps: 10,
-      peso: 20
-    });
+      modo: ej.modo === 'unilateral' ? 'unilateral' : (ej.modo === 'tiempo' ? 'tiempo' : 'bilateral'),
+      series: sug.series,
+      reps: ej.modo === 'tiempo' ? 40 : sug.reps,
+      peso: ej.modo === 'tiempo' ? 0 : sug.peso
+    }, true);
   } else {
     const targetNorm = normalizarTexto(ej.nombre);
     document.querySelectorAll('#ed-rut-ejercicios .ed-fila').forEach(fila => {
@@ -1584,17 +1752,18 @@ function toggleEjercicioDesdePicker(id, marcado) {
       }
     });
   }
+  actualizarContadorEditor();
 }
 
-function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilateral', series: 3, reps: 10, peso: 0 }) {
+function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilateral', series: 3, reps: 10, peso: 0 }, refrescarPick = true) {
   const db = cargarDB();
   const grupos = db.gruposMusculares || DEFAULT_GRUPOS;
   const div = document.createElement('div');
   div.className = 'card ed-fila draggable-row';
   div.draggable = true;
-  div.style.padding = '0.7rem';
+  div.style.padding = '0.65rem';
+  div.style.marginBottom = '0.35rem';
 
-  // Eventos para arrastrar y reordenar dentro del modal
   div.addEventListener('dragstart', (e) => {
     dragSrcEditorFila = div;
     div.classList.add('dragging');
@@ -1624,16 +1793,17 @@ function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilater
   });
 
   div.innerHTML = `
-    <div class="flex-between" style="gap:0.4rem;">
+    <div class="flex-between" style="gap:0.35rem;">
       <span class="drag-handle" title="Arrastra para mover">☰</span>
       <input class="ed-n" style="flex:1;" placeholder="Nombre del ejercicio" value="${ej.nombre}" oninput="filtrarPickerRutina()" />
       <div class="order-btns">
         <button type="button" onclick="moverFilaEditor(this, -1)" title="Subir">▲</button>
         <button type="button" onclick="moverFilaEditor(this, 1)" title="Bajar">▼</button>
       </div>
-      <button type="button" class="btn-ghost-sm" onclick="this.closest('.ed-fila').remove(); filtrarPickerRutina();">✕</button>
+      <button type="button" class="btn-ghost-sm" onclick="this.closest('.ed-fila').remove(); actualizarContadorEditor(); filtrarPickerRutina();">✕</button>
     </div>
-    <div class="form-grid mt-1" style="margin-bottom:0;">
+
+    <div class="form-grid mt-1" style="margin-bottom:0.35rem;">
       <select class="ed-m">
         ${grupos.map(g => `<option value="${g}" ${ej.musculo === g ? 'selected' : ''}>${g}</option>`).join('')}
       </select>
@@ -1642,24 +1812,99 @@ function agregarFilaEditor(ej = { nombre: '', musculo: 'General', modo: 'bilater
         <option value="unilateral" ${ej.modo === 'unilateral' ? 'selected' : ''}>Por Lado (Unilateral)</option>
         <option value="tiempo" ${ej.modo === 'tiempo' ? 'selected' : ''}>Por Tiempo (seg)</option>
       </select>
-      <input type="number" class="ed-s" value="${ej.series}" placeholder="Series" />
-      <input type="number" class="ed-r" value="${ej.reps}" placeholder="Reps/Seg" />
-      <input type="number" class="ed-p" value="${ej.peso}" placeholder="Kg" />
-    </div>`;
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr 1.3fr; gap:0.4rem; align-items:end;">
+      <label style="margin:0;">Series
+        <input type="number" class="ed-s" value="${ej.series}" min="1" />
+      </label>
+      <label style="margin:0;">Reps/Seg
+        <input type="number" class="ed-r" value="${ej.reps}" min="1" />
+      </label>
+      <label style="margin:0;">Kg
+        <div style="display:flex; gap:0.2rem; align-items:center;">
+          <button type="button" class="btn-ghost-sm" style="padding:0.45rem 0.5rem;" onclick="ajustarPesoFila(this, -2.5)">-2.5</button>
+          <input type="number" step="0.5" class="ed-p" value="${ej.peso}" style="padding:0.45rem; text-align:center;" />
+          <button type="button" class="btn-ghost-sm" style="padding:0.45rem 0.5rem;" onclick="ajustarPesoFila(this, 2.5)">+2.5</button>
+        </div>
+      </label>
+    </div>
+
+    <div class="flex-between mt-1" style="gap:0.25rem; flex-wrap:wrap;">
+      <div style="display:flex; gap:0.25rem;">
+        <button type="button" class="btn-ghost-sm" style="font-size:0.72rem; padding:0.25rem 0.45rem;" onclick="setRepsFila(this, 8)">8 reps</button>
+        <button type="button" class="btn-ghost-sm" style="font-size:0.72rem; padding:0.25rem 0.45rem;" onclick="setRepsFila(this, 10)">10 reps</button>
+        <button type="button" class="btn-ghost-sm" style="font-size:0.72rem; padding:0.25rem 0.45rem;" onclick="setRepsFila(this, 12)">12 reps</button>
+      </div>
+      <button type="button" class="btn-ghost-sm" style="font-size:0.72rem; padding:0.25rem 0.5rem;" onclick="copiarValoresFilaAnterior(this)">⬇ Igual que anterior</button>
+    </div>
+  `;
   document.getElementById('ed-rut-ejercicios').appendChild(div);
+  actualizarContadorEditor();
+  if (refrescarPick) filtrarPickerRutina();
+}
+
+function ajustarPesoFila(btn, delta) {
+  const fila = btn.closest('.ed-fila');
+  const inp = fila?.querySelector('.ed-p');
+  if (!inp) return;
+  const actual = Number(inp.value) || 0;
+  inp.value = Math.max(0, Number((actual + delta).toFixed(1)));
+}
+
+function setRepsFila(btn, reps) {
+  const fila = btn.closest('.ed-fila');
+  const inp = fila?.querySelector('.ed-r');
+  if (inp) inp.value = reps;
+}
+
+function copiarValoresFilaAnterior(btn) {
+  const fila = btn.closest('.ed-fila');
+  const prev = fila?.previousElementSibling;
+  if (!prev || !prev.classList.contains('ed-fila')) return;
+  fila.querySelector('.ed-s').value = prev.querySelector('.ed-s')?.value || 3;
+  fila.querySelector('.ed-r').value = prev.querySelector('.ed-r')?.value || 10;
+  fila.querySelector('.ed-p').value = prev.querySelector('.ed-p')?.value || 0;
 }
 
 function moverFilaEditor(btn, dir) {
   const fila = btn.closest('.ed-fila');
   const cont = document.getElementById('ed-rut-ejercicios');
-  if (dir === -1 && fila.previousElementSibling) {
+  if (dir === -1 && fila.previousElementSibling && fila.previousElementSibling.classList.contains('ed-fila')) {
     cont.insertBefore(fila, fila.previousElementSibling);
-  } else if (dir === 1 && fila.nextElementSibling) {
-    cont.insertBefore(fila.nextElementSibling, fila);
+  } else if (dir === 1 && fila.nextElementSibling && fila.nextElementSibling.classList.contains('ed-fila')) {
+    cont.insertBefore(fila, fila.nextElementSibling.nextSibling);
   }
 }
 
 function cerrarModalEditor() { document.getElementById('modal-rutina-editor').style.display = 'none'; }
+
+function guardarRutinaEditada() {
+  const nombre = document.getElementById('ed-rut-nombre').value.trim();
+  if (!nombre) return alert('Ponle un nombre a la rutina.');
+  const ejercicios = [...document.querySelectorAll('.ed-fila')].map(f => ({
+    nombre: f.querySelector('.ed-n').value.trim(),
+    musculo: f.querySelector('.ed-m').value,
+    modo: f.querySelector('.ed-modo').value,
+    series: Number(f.querySelector('.ed-s').value) || 3,
+    reps: Number(f.querySelector('.ed-r').value) || 10,
+    peso: Number(f.querySelector('.ed-p').value) || 0
+  })).filter(e => e.nombre);
+
+  const db = cargarDB();
+  if (editandoNueva) {
+    const nueva = { id: 'rut-' + Date.now(), nombre, completada: 0, kgTotales: 0, ejercicios };
+    db.rutinas.push(nueva);
+    rutinaActivaId = nueva.id;
+  } else {
+    const idx = db.rutinas.findIndex(r => r.id === rutinaActivaId);
+    if (idx >= 0) { db.rutinas[idx].nombre = nombre; db.rutinas[idx].ejercicios = ejercicios; }
+  }
+  guardarDB(db);
+  cerrarModalEditor();
+  abrirRutinaDetalle(rutinaActivaId);
+}
+
 
 function guardarRutinaEditada() {
   const nombre = document.getElementById('ed-rut-nombre').value.trim();
