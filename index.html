@@ -1223,6 +1223,8 @@
         <button class="seg-btn" id="sub-bib" onclick="mostrarSubDiario('bib')">📚 Libros</button>
         <button class="seg-btn" id="sub-turnos" onclick="mostrarSubDiario('turnos')">🔄 Turnos</button>
         <button class="seg-btn priv-sub-btn" id="sub-privado" onclick="mostrarSubDiario('privado')">· Privado</button>
+        <button class="seg-btn" id="sub-intimo" onclick="mostrarSubDiario('intimo')">😊 Íntimo</button>
+
 
 
       </div>
@@ -1347,6 +1349,31 @@
        </div>
 
        <div id="turno-calendario-wrap"></div>
+
+                 <!-- Panel del día seleccionado: ver estado, partir a la mitad con Vacaciones o añadir Suplencia -->
+          <div class="turno-day-info-box">
+            <div class="flex-between mb-1">
+              <strong style="font-size:0.86rem;">📅 Día seleccionado: <span id="turno-dia-sel-lbl" style="color:var(--primary);"></span></strong>
+              <span class="badge-blue" id="turno-dia-estado-badge">Cadencia</span>
+            </div>
+
+            <div class="btn-row-2">
+              <button type="button" class="btn-outline-full" onclick="aplicarVacacionesMitadDiaSel()">🏖️ Mitad turno / Vacaciones</button>
+              <button type="button" class="btn-outline-full" onclick="limpiarModificadorDiaSel()">↩ Quitar mitad / suplencia</button>
+            </div>
+
+            <div class="form-grid mt-1" style="margin-bottom:0;">
+              <label>Suplencia en día libre / no trabajo
+                <select id="turno-suplencia-sel" onchange="aplicarSuplenciaDiaSel(this.value)">
+                  <option value="">Sin suplencia</option>
+                  <option value="M">Suplencia Mañana (M)</option>
+                  <option value="T">Suplencia Tarde (T)</option>
+                  <option value="N">Suplencia Noche (N)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
 
        <!-- Barra inferior para pintar días (Vacaciones, Asuntos, Borrar o cualquier turno) -->
        <div class="turno-paint-dock">
@@ -1496,6 +1523,73 @@
        <div id="priv-historial-lista" class="list-stack"></div>
      </div>
    </div>
+
+      <!-- SUBPESTAÑA 6: CALENDARIO ÍNTIMO MENSUAL, FASES DE TANIA, CARITAS 😊 Y MONTAÑA RUSA -->
+   <div id="panel-intimo" style="display:none;">
+     <div class="card">
+       <div class="flex-between mb-1">
+         <div>
+           <h3 style="margin:0;">😊 Calendario Íntimo y Ciclo de Tania</h3>
+           <small class="muted" id="intimo-resumen-ciclo">Ciclo 28 días · Regla 5 días</small>
+         </div>
+         <button type="button" class="btn-ghost-sm" onclick="toggleConfigCicloIntimo()">⚙ Ajustar ciclo</button>
+       </div>
+
+       <!-- Curva tipo montaña rusa del ciclo en el mes -->
+       <div id="intimo-roller-wrap" class="intimo-roller-box"></div>
+
+       <div class="flex-between mb-1">
+         <button type="button" class="btn-ghost-sm" onclick="cambiarMesIntimo(-1)">‹ Anterior</button>
+         <strong id="intimo-mes-titulo" style="text-transform:capitalize;">Diciembre 2026</strong>
+         <button type="button" class="btn-ghost-sm" onclick="cambiarMesIntimo(1)">Siguiente ›</button>
+       </div>
+
+       <div id="intimo-calendario-grid"></div>
+
+       <!-- Acciones rápidas para el día seleccionado -->
+       <div class="intimo-actions-bar">
+         <div class="flex-between mb-1">
+           <strong style="font-size:0.86rem;">Día seleccionado: <span id="intimo-dia-sel-lbl" style="color:var(--primary);"></span></strong>
+           <span class="badge-blue" id="intimo-dia-fase-badge">Fase</span>
+         </div>
+
+         <div class="btn-row-2">
+           <button type="button" class="btn-primary-full" id="btn-intimo-toggle-amor" onclick="toggleAmorDiaIntimo()">😊 Marcar / Quitar 😊 Amor</button>
+           <button type="button" class="btn-outline-full" onclick="marcarInicioReglaEnDiaSel()">🩸 Inicio regla este día</button>
+         </div>
+
+         <div class="mt-1">
+           <label>Nota breve del día (opcional)</label>
+           <div class="voice-row" style="margin-bottom:0;">
+             <input type="text" id="intimo-nota-dia" placeholder="Sensaciones, energía, detalle..." onchange="guardarNotaDiaIntimo(this.value)" />
+             <button type="button" class="btn-mic" onclick="dictarPorVoz('intimo-nota-dia')">🎤</button>
+           </div>
+         </div>
+       </div>
+     </div>
+
+     <!-- Configuración del ciclo (inicio de última regla, duración del ciclo y días de regla) -->
+     <div id="intimo-config-box" class="card" style="display:none;">
+       <div class="flex-between mb-1">
+         <h3 style="margin:0;">⚙️ Configuración del Ciclo</h3>
+         <button type="button" class="btn-ghost-sm" onclick="document.getElementById('intimo-config-box').style.display='none'">Cerrar ✕</button>
+       </div>
+       <p class="muted">Indica el primer día de la última regla para estimar las fases y la curva en el calendario mensual.</p>
+       <div class="form-grid">
+         <label>Inicio última regla
+           <input type="date" id="intimo-cfg-inicio" />
+         </label>
+         <label>Duración del ciclo (días)
+           <input type="number" id="intimo-cfg-ciclo" min="20" max="45" value="28" />
+         </label>
+         <label>Días de regla
+           <input type="number" id="intimo-cfg-regla" min="1" max="10" value="5" />
+         </label>
+       </div>
+       <button type="button" class="btn-primary-full mt-1" onclick="guardarConfigCicloIntimo()">💾 Guardar Ajustes del Ciclo</button>
+     </div>
+   </div>
+
 
 
    </section>
@@ -1975,6 +2069,8 @@
   <script src="fascia.js"></script>
   <script src="turnos.js"></script>
   <script src="privado.js"></script>
+  <script src="intimo.js"></script>
+
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

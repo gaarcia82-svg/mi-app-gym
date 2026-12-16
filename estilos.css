@@ -870,3 +870,148 @@ label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted)
     grid-template-columns: 1fr;
   }
 }
+
+/* --- CALENDARIO ÍNTIMO MENSUAL, FASES, CARITAS 😊 Y CURVA MONTAÑA RUSA --- */
+.intimo-roller-box {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 0.7rem 0.75rem 0.45rem;
+  margin-bottom: 0.85rem;
+}
+
+.intimo-roller-svg {
+  width: 100%;
+  height: 118px;
+  display: block;
+}
+
+.intimo-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 0.35rem;
+}
+
+.intimo-leyenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.intimo-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.intimo-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.35rem;
+}
+
+.intimo-day-cell {
+  min-height: 66px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  padding: 0.28rem 0.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  user-select: none;
+}
+
+.intimo-day-cell:hover {
+  transform: translateY(-1px);
+}
+
+.intimo-day-cell.empty {
+  background: transparent;
+  border: none;
+  cursor: default;
+}
+
+.intimo-day-cell.today {
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
+}
+
+.intimo-day-cell.selected {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.intimo-day-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.intimo-day-smile {
+  font-size: 1.15rem;
+  line-height: 1.05;
+}
+
+.intimo-day-fase {
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  opacity: 0.9;
+}
+
+.intimo-actions-bar {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+/* --- SELECCIÓN DE DÍA, CASILLA PARTIDA A LA MITAD Y SUPLENCIAS EN TURNOS --- */
+.turno-day-cell.selected {
+  box-shadow: 0 0 0 2.5px var(--primary);
+  z-index: 2;
+}
+
+.turno-day-split {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 2px 0;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+.turno-split-top,
+.turno-split-bot {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 900;
+  line-height: 1;
+  padding: 1px 2px;
+}
+
+.turno-day-info-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.65rem 0.75rem;
+  margin-top: 0.65rem;
+}

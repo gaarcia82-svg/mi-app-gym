@@ -2145,7 +2145,7 @@ function renderDisciplina() {
 
 // --- 10. AGENDA CON CALENDARIO, "HECHO HOY" (CON HORA), DIARIO Y LIBROS ---
 function mostrarSubDiario(cual) {
-  ['agenda', 'hecho', 'diario', 'bib', 'turnos', 'privado'].forEach(p => {
+  ['agenda', 'hecho', 'diario', 'bib', 'turnos', 'privado', 'intimo'].forEach(p => {
     const el = document.getElementById(`panel-${p}`);
     const btn = document.getElementById(`sub-${p}`);
     if (el) el.style.display = p === cual ? 'block' : 'none';
@@ -2157,6 +2157,7 @@ function mostrarSubDiario(cual) {
   if (cual === 'bib') renderBiblioteca();
   if (cual === 'turnos' && typeof renderTurnosModulo === 'function') renderTurnosModulo();
   if (cual === 'privado' && typeof renderModuloPrivado === 'function') renderModuloPrivado();
+  if (cual === 'intimo' && typeof renderIntimoModulo === 'function') renderIntimoModulo();
 }
 
 
