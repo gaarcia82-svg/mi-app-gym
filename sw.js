@@ -4,7 +4,7 @@
 // y sin internet, pero SIEMPRE deja pasar libremente los datos de Firebase.
 // ============================================================================
 
-const CACHE_NAME = 'miappgym-v6-voz-swipe';
+const CACHE_NAME = 'miappgym-v6-privado';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,8 @@ const ASSETS = [
   './mente_extra.js',
   './fascia_datos.js',
   './fascia.js',
+  './turnos.js',
+  './privado.js',
   './manifest.json'
 ];
 

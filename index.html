@@ -1221,6 +1221,10 @@
         <button class="seg-btn" id="sub-hecho" onclick="mostrarSubDiario('hecho')">✅ Hecho Hoy</button>
         <button class="seg-btn" id="sub-diario" onclick="mostrarSubDiario('diario')">🌙 Diario</button>
         <button class="seg-btn" id="sub-bib" onclick="mostrarSubDiario('bib')">📚 Libros</button>
+        <button class="seg-btn" id="sub-turnos" onclick="mostrarSubDiario('turnos')">🔄 Turnos</button>
+        <button class="seg-btn priv-sub-btn" id="sub-privado" onclick="mostrarSubDiario('privado')">· Privado</button>
+
+
       </div>
 
       <!-- SUBPESTAÑA 1: AGENDA CON CALENDARIO INTERACTIVO -->
@@ -1320,7 +1324,182 @@
         <button class="btn-primary-full" onclick="guardarBiblioteca()">GUARDAR EN BIBLIOTECA</button>
         <div id="bib-lista" class="list-stack mt-2"></div>
       </div>
-    </section>
+    
+
+       <!-- SUBPESTAÑA 5: TURNOS 6x6, PINTAR DÍAS, VACACIONES/ASUNTOS Y VISTA ANUAL -->
+   <div id="panel-turnos" style="display:none;">
+     <div class="card">
+       <div class="turno-bar-top">
+         <div>
+           <h3 style="margin:0;">🔄 Cuadrante de Turnos</h3>
+           <small class="muted" id="turno-ciclo-resumen">Ciclo 6x6 · Inicio Mañana: 2026-12-10</small>
+         </div>
+         <div style="display:flex; gap:0.35rem;">
+           <button type="button" class="btn-ghost-sm active" id="turno-vista-mes-btn" onclick="cambiarVistaTurnos('mes')">Mes</button>
+           <button type="button" class="btn-ghost-sm" id="turno-vista-ano-btn" onclick="cambiarVistaTurnos('ano')">Año</button>
+         </div>
+       </div>
+
+       <div class="flex-between mb-1">
+         <button type="button" class="btn-ghost-sm" id="turno-prev-btn" onclick="navegarPeriodoTurno(-1)">‹ Anterior</button>
+         <strong id="turno-periodo-titulo" style="text-transform:capitalize;">Diciembre 2026</strong>
+         <button type="button" class="btn-ghost-sm" id="turno-next-btn" onclick="navegarPeriodoTurno(1)">Siguiente ›</button>
+       </div>
+
+       <div id="turno-calendario-wrap"></div>
+
+       <!-- Barra inferior para pintar días (Vacaciones, Asuntos, Borrar o cualquier turno) -->
+       <div class="turno-paint-dock">
+         <div class="flex-between mb-1">
+           <strong style="font-size:0.84rem;">🎨 Modo Pintar Día: <span id="turno-pincel-activo">Borrar (usar cadencia)</span></strong>
+           <button type="button" class="btn-ghost-sm" onclick="abrirConfigCadenciaTurno()">⚙ Cadencia 6x6</button>
+         </div>
+         <div id="turno-paleta-pinceles" class="turno-palette-row"></div>
+         <small class="muted" style="display:block; margin-top:0.4rem;">Toca un día del calendario para pintarlo (ej. Vacaciones o Asuntos) o pon el pincel en «Borrar» para volver a la cadencia automática.</small>
+       </div>
+     </div>
+
+     <!-- Configuración de la cadencia base (predeterminada: 2M + 2T + 2N + 6 Libres desde 2026-12-10) -->
+     <div id="turno-config-cadencia" class="card" style="display:none;">
+       <div class="flex-between mb-1">
+         <h3 style="margin:0;">⚙️ Cadencia Automática</h3>
+         <button type="button" class="btn-ghost-sm" onclick="document.getElementById('turno-config-cadencia').style.display='none'">Cerrar ✕</button>
+       </div>
+       <p class="muted">Por defecto tienes tu cadencia de 12 días empezando el <strong>10 de diciembre de 2026</strong> de Mañana. Puedes ajustarla si cambia tu cuadrante.</p>
+       <div class="form-grid">
+         <label>Fecha inicio del ciclo
+           <input type="date" id="turno-cad-inicio" />
+         </label>
+         <label>Secuencia separada por comas
+           <input type="text" id="turno-cad-seq" placeholder="M,M,T,T,N,N,L,L,L,L,L,L" />
+         </label>
+       </div>
+       <div class="btn-row-2">
+         <button type="button" class="btn-primary-full" onclick="guardarCadenciaTurno()">💾 Guardar Cadencia</button>
+         <button type="button" class="btn-outline-full" onclick="restaurarCadenciaDefecto6x6()">↺ Restaurar 6x6 (10 Dic 2026)</button>
+       </div>
+     </div>
+
+     <!-- Crear / Editar Turnos, Vacaciones, Asuntos, Juicios, etc. -->
+     <div class="card">
+       <div class="flex-between mb-1">
+         <h3 style="margin:0;">🗂️ Turnos, Vacaciones y Asuntos</h3>
+         <button type="button" class="btn-pill" onclick="prepararFormularioTurno(null)">+ Crear Turno</button>
+       </div>
+
+       <div id="turno-form-box" style="display:none; background:var(--surface-soft); border:1px solid var(--border); border-radius:14px; padding:0.8rem; margin-bottom:0.75rem;">
+         <input type="hidden" id="turno-edit-id" />
+         <div class="form-grid">
+           <label>Nombre (ej. Vacaciones, Asuntos)
+             <input type="text" id="turno-f-nombre" placeholder="Vacaciones" />
+           </label>
+           <label>Abreviatura (1-4 letras)
+             <input type="text" id="turno-f-codigo" maxlength="4" placeholder="Vac" />
+           </label>
+           <label>Horario (opcional)
+             <input type="text" id="turno-f-horario" placeholder="08:00-14:00" />
+           </label>
+           <label>Color (ciencia circadiana / estado)
+             <select id="turno-f-color">
+               <option value="manana">☀️ Mañana · Amarillo suave (luz diurna)</option>
+               <option value="tarde">🌅 Tarde · Ámbar/Coral suave (transición)</option>
+               <option value="noche">🌙 Noche · Índigo/Azul noche (descanso oscuro)</option>
+               <option value="libre">🌿 Libre · Verde suave (recuperación)</option>
+               <option value="vacaciones">🏖️ Vacaciones · Turquesa/Esmeralda</option>
+               <option value="asunto">📌 Asuntos / Juicio · Lavanda/Neutro</option>
+             </select>
+           </label>
+         </div>
+         <div class="btn-row-2 mt-1">
+           <button type="button" class="btn-primary-full" onclick="guardarDefinicionTurno()">💾 Guardar Turno</button>
+           <button type="button" class="btn-outline-full" onclick="document.getElementById('turno-form-box').style.display='none'">Cancelar</button>
+         </div>
+       </div>
+
+       <div id="turno-lista-tipos" class="list-stack"></div>
+     </div>
+   </div>
+
+   <!-- SUBPESTAÑA PRIVADA DISCRETA (CONTABILIDAD INDEPENDIENTE) -->
+   <div id="panel-privado" style="display:none;">
+     <div class="card">
+       <div class="flex-between mb-1">
+         <div>
+           <h3 style="margin:0;">Registro Íntimo y Ciclo</h3>
+           <small class="muted">Espacio privado separado de la agenda y entrenamientos</small>
+         </div>
+         <input type="date" id="priv-fecha" style="width:auto;" onchange="renderModuloPrivado()" />
+       </div>
+
+       <!-- Registro rápido a un clic -->
+       <div class="priv-actions-grid mt-1">
+         <button type="button" class="priv-btn-encuentro" onclick="registrarPrivadoRapido('encuentro')">✓ Encuentro</button>
+         <button type="button" class="priv-btn-rechazo" onclick="registrarPrivadoRapido('rechazo')">× Rechazo</button>
+         <button type="button" class="priv-btn-regla" onclick="registrarPrivadoRapido('regla')">● Regla Tania</button>
+       </div>
+
+       <!-- Detalles opcionales para encuentro o rechazo -->
+       <div class="form-grid mt-1">
+         <label>¿Cómo fue el encuentro?
+           <select id="priv-como-fue">
+             <option value="Muy bien">Muy bien</option>
+             <option value="Bien">Bien</option>
+             <option value="Normal">Normal</option>
+             <option value="Con prisas">Con prisas</option>
+             <option value="Algo frío / distante">Algo frío / distante</option>
+           </select>
+         </label>
+         <label>Motivo / excusa (si hubo rechazo)
+           <select id="priv-motivo-sel" onchange="sincronizarMotivoPrivado()">
+             <option value="Cansancio">Cansancio</option>
+             <option value="Estrés / agobio">Estrés / agobio</option>
+             <option value="Sueño / tarde">Sueño / tarde</option>
+             <option value="Sin ganas">Sin ganas</option>
+             <option value="Rutina / falta de tiempo">Rutina / falta de tiempo</option>
+             <option value="Otro / escribir abajo">Otro / escribir abajo</option>
+           </select>
+         </label>
+       </div>
+
+       <label>Motivo o excusa personalizada / nota breve</label>
+       <input type="text" id="priv-motivo-texto" placeholder="Ej. Cansancio del turno o nota breve..." />
+
+       <label>Comentario adicional (opcional)</label>
+       <input type="text" id="priv-nota" placeholder="Detalle que quieras recordar..." />
+     </div>
+
+     <!-- Contabilidad por periodos (Semana, Mes, Año, Todo o Rango) -->
+     <div class="card">
+       <div class="flex-between mb-1">
+         <h3 style="margin:0;">Contabilidad por Periodo</h3>
+         <select id="priv-periodo-sel" style="width:auto;" onchange="alternarRangoPersonalizadoPrivado(); renderModuloPrivado();">
+           <option value="semana">Esta semana</option>
+           <option value="mes" selected>Este mes</option>
+           <option value="ano">Este año</option>
+           <option value="todo">Todo el historial</option>
+           <option value="rango">Rango de fechas</option>
+         </select>
+       </div>
+
+       <div id="priv-rango-box" class="form-grid mb-1" style="display:none;">
+         <label>Desde<input type="date" id="priv-desde" onchange="renderModuloPrivado()" /></label>
+         <label>Hasta<input type="date" id="priv-hasta" onchange="renderModuloPrivado()" /></label>
+       </div>
+
+       <div id="priv-kpis" class="priv-kpis"></div>
+       <div id="priv-desglose" class="mt-1"></div>
+     </div>
+
+     <!-- Historial del periodo seleccionado -->
+     <div class="card">
+       <h3 style="margin:0 0 0.6rem;">Historial del Periodo</h3>
+       <div id="priv-historial-lista" class="list-stack"></div>
+     </div>
+   </div>
+
+
+   </section>
+
 
     <!-- =====================================================================
          PESTALLA 5: INFORME VISUAL, MAPA MUSCULAR Y BACKUP
@@ -1456,6 +1635,15 @@
         <label>Series<input type="number" id="real-series" value="3" min="1" /></label>
         <label><span id="real-reps-label">Repeticiones</span><input type="number" id="real-reps" value="10" min="1" /></label>
         <label>Peso (Kg)<input type="number" id="real-peso" value="0" min="0" step="0.5" /></label>
+      </div>
+      <!--  CRONÓMETRO DE AGUANTE / REALIZAR -->
+      <div class="interval-display mt-1" style="padding:0.7rem;">
+        <span id="real-aguante-estado">Cronómetro de aguante / serie (opcional)</span>
+        <strong id="real-aguante-reloj" style="font-size:1.7rem;">00:30</strong>
+        <div class="btn-row-2 mt-1">
+          <button type="button" class="btn-primary-full" id="btn-real-aguante" onclick="toggleCronometroEjercicioSuelto()">▶ Realizar con Timer</button>
+          <button type="button" class="btn-outline-full" onclick="resetCronometroEjercicioSuelto()">↺ Reiniciar</button>
+        </div>
       </div>
       <div class="mt-1">
         <label>Notas de hoy<input type="text" id="real-nota-hoy" placeholder="Sensaciones..." /></label>
@@ -1785,6 +1973,8 @@
   <script src="mente_extra.js"></script>
   <script src="fascia_datos.js"></script>
   <script src="fascia.js"></script>
+  <script src="turnos.js"></script>
+  <script src="privado.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

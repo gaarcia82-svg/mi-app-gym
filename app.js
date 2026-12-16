@@ -398,6 +398,7 @@ function actualizarEtiquetaUnilateralReal() {
 
 // Alterna entre Repeticiones (predeterminado) y Tiempo (seg) en la ficha de realizar ejercicio
 function cambiarTipoMedidaReal(tipo) {
+
   const esTiempo = tipo === 'tiempo';
   document.getElementById('real-tipo-medida').value = esTiempo ? 'tiempo' : 'reps';
   document.getElementById('real-tipo-reps-btn').classList.toggle('active', !esTiempo);
@@ -407,7 +408,82 @@ function cambiarTipoMedidaReal(tipo) {
   const inp = document.getElementById('real-reps');
   if (lbl) lbl.textContent = esTiempo ? 'Segundos por serie' : 'Repeticiones';
   if (inp) inp.value = esTiempo ? 40 : 10;
+  if (typeof resetCronometroEjercicioSuelto === 'function') {
+    resetCronometroEjercicioSuelto();
+  }
 }
+
+let realAguanteInt = null;
+let realAguanteSeg = 30;
+let realAguanteFase = 'idle'; // 'idle' | 'prep' | 'work'
+
+function resetCronometroEjercicioSuelto() {
+  clearInterval(realAguanteInt);
+  realAguanteInt = null;
+  realAguanteFase = 'idle';
+  const inp = document.getElementById('real-reps');
+  realAguanteSeg = Math.max(5, Number(inp?.value) || 30);
+  const reloj = document.getElementById('real-aguante-reloj');
+  const est = document.getElementById('real-aguante-estado');
+  const btn = document.getElementById('btn-real-aguante');
+  if (reloj) reloj.textContent = fmtMMSS(realAguanteSeg);
+  if (est) est.textContent = 'Listo para aguantar / realizar';
+  if (btn) btn.textContent = '▶ Realizar con Timer';
+}
+
+function toggleCronometroEjercicioSuelto() {
+  const btn = document.getElementById('btn-real-aguante');
+  const est = document.getElementById('real-aguante-estado');
+  const reloj = document.getElementById('real-aguante-reloj');
+
+  if (realAguanteFase !== 'idle') {
+    resetCronometroEjercicioSuelto();
+    return;
+  }
+
+  const objetivoSeg = Math.max(5, Number(document.getElementById('real-reps')?.value) || 30);
+  realAguanteFase = 'prep';
+  realAguanteSeg = 3;
+  if (btn) btn.textContent = '⏹ Detener';
+  if (est) est.textContent = '🟡 Prepárate (3 s)...';
+  if (reloj) reloj.textContent = fmtMMSS(realAguanteSeg);
+  if (typeof hablarEnVivo === 'function') hablarEnVivo('Preparados, tres');
+  sonidoCuentaAtras321();
+
+  realAguanteInt = setInterval(() => {
+    realAguanteSeg--;
+    if (realAguanteFase === 'prep') {
+      if (realAguanteSeg === 2) { if (typeof hablarEnVivo === 'function') hablarEnVivo('dos'); sonidoCuentaAtras321(); }
+      else if (realAguanteSeg === 1) { if (typeof hablarEnVivo === 'function') hablarEnVivo('uno'); sonidoCuentaAtras321(); }
+      else if (realAguanteSeg <= 0) {
+        realAguanteFase = 'work';
+        realAguanteSeg = objetivoSeg;
+        if (est) est.textContent = '🔥 AGUANTANDO / EN MARCHA';
+        if (typeof hablarEnVivo === 'function') hablarEnVivo('Ya');
+        sonidoInicioTrabajo();
+      }
+      if (reloj) reloj.textContent = fmtMMSS(realAguanteSeg);
+      return;
+    }
+
+    if (reloj) reloj.textContent = fmtMMSS(realAguanteSeg);
+    if (realAguanteSeg <= 10 && realAguanteSeg >= 1) {
+      if (typeof hablarEnVivo === 'function') hablarEnVivo(String(realAguanteSeg));
+      if (realAguanteSeg <= 5) beep(640, 0.09);
+    }
+
+    if (realAguanteSeg <= 0) {
+      clearInterval(realAguanteInt);
+      realAguanteInt = null;
+      realAguanteFase = 'idle';
+      beep(980, 0.5);
+      if (typeof hablarEnVivo === 'function') hablarEnVivo('Tiempo completado');
+      if (est) est.textContent = '✅ ¡Serie de aguante completada!';
+      if (btn) btn.textContent = '▶ Repetir Timer';
+    }
+  }, 1000);
+}
+
 
 function abrirModalRealizarEjercicio(id) {
   try {
@@ -449,6 +525,11 @@ function abrirModalRealizarEjercicio(id) {
     document.getElementById('real-nota-hoy').value = '';
 
     renderMejorRegistroEnFicha(db, ej);
+    if (typeof resetCronometroEjercicioSuelto === 'function') {
+      resetCronometroEjercicioSuelto();
+    }
+
+
     document.getElementById('modal-realizar-ejercicio').style.display = 'flex';
   } catch (err) {
     console.error('Error abriendo ejercicio:', err);
@@ -1235,6 +1316,7 @@ function toggleCronometroSerieTiempo(ei, si) {
 }
 
 function toggleSerie(ei, si) {
+document.querySelectorAll('.set-row-swipeable.swiped').forEach(r => r.classList.remove('swiped'));
   entrenoVivo.ejercicios[ei].sets[si].done = !entrenoVivo.ejercicios[ei].sets[si].done;
   if (entrenoVivo.ejercicios[ei].sets[si].done) beep(660, 0.1);
   renderEntrenoVivo();
@@ -1337,6 +1419,8 @@ function detenerTimerDescanso() {
 function cancelarEntrenoVivo() {
   if (confirm('¿Salir sin guardar?')) {
     clearInterval(liveClockInt);
+    if (typeof detenerCronometroSerieTiempo === 'function') detenerCronometroSerieTiempo();
+    if (typeof resetCronometroEjercicioSuelto === 'function') resetCronometroEjercicioSuelto();
     detenerTimerDescanso();
     navegar('rutina-detalle');
   }
@@ -1344,6 +1428,7 @@ function cancelarEntrenoVivo() {
 
 function finalizarEntrenoVivo() {
   clearInterval(liveClockInt);
+  if (typeof detenerCronometroSerieTiempo === 'function') detenerCronometroSerieTiempo();
   detenerTimerDescanso();
   const db = cargarDB();
   let volTotal = 0;
@@ -2060,15 +2145,20 @@ function renderDisciplina() {
 
 // --- 10. AGENDA CON CALENDARIO, "HECHO HOY" (CON HORA), DIARIO Y LIBROS ---
 function mostrarSubDiario(cual) {
-  ['agenda', 'hecho', 'diario', 'bib'].forEach(p => {
-    document.getElementById(`panel-${p}`).style.display = p === cual ? 'block' : 'none';
-    document.getElementById(`sub-${p}`).classList.toggle('active', p === cual);
+  ['agenda', 'hecho', 'diario', 'bib', 'turnos', 'privado'].forEach(p => {
+    const el = document.getElementById(`panel-${p}`);
+    const btn = document.getElementById(`sub-${p}`);
+    if (el) el.style.display = p === cual ? 'block' : 'none';
+    if (btn) btn.classList.toggle('active', p === cual);
   });
   if (cual === 'agenda') { renderCalendarioAgenda(); renderAgenda(); }
   if (cual === 'hecho') renderResumenDiaCompleto();
   if (cual === 'diario') renderDiario();
   if (cual === 'bib') renderBiblioteca();
+  if (cual === 'turnos' && typeof renderTurnosModulo === 'function') renderTurnosModulo();
+  if (cual === 'privado' && typeof renderModuloPrivado === 'function') renderModuloPrivado();
 }
+
 
 function cambiarMesAgenda(delta) {
   mesAgendaVista = new Date(mesAgendaVista.getFullYear(), mesAgendaVista.getMonth() + delta, 1);
