@@ -1010,6 +1010,8 @@ function abrirRutinaDetalle(id) {
     if (listaEl) {
       const ejercicios = Array.isArray(rut.ejercicios) ? rut.ejercicios : [];
       listaEl.innerHTML = ejercicios.length ? ejercicios.map((ej, idx) => {
+        const catEj = (db.catalogoEjercicios || []).find(c => normalizarTexto(c.nombre) === normalizarTexto(ej.nombre));
+        const fotoRut = catEj ? (catEj.img1 || catEj.img2 || '') : '';
         const modoTag = ej.modo === 'unilateral' ? 'Por lado' : (ej.modo === 'tiempo' ? 'Tiempo' : 'Bilateral');
         const esquema = ej.modo === 'tiempo' ? `${ej.series} Sets × ${ej.reps} seg` : `${ej.series} Sets × ${ej.reps} Reps`;
         return `
@@ -1020,6 +1022,7 @@ function abrirRutinaDetalle(id) {
                ondrop="soltarEjercicioRutina(event, ${idx})">
             <div style="display:flex; align-items:center; gap:0.5rem; flex:1;">
               <span class="drag-handle" title="Arrastra para mover de posición">☰</span>
+              ${fotoRut ? `<img src="${fotoRut}" alt="${ej.nombre}" style="width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ''}
               <div>
                 <strong>${idx + 1}. ${ej.nombre}</strong><br/>
                 <small class="muted">${esquema} · ${modoTag}</small>
@@ -1042,6 +1045,8 @@ function abrirRutinaDetalle(id) {
     alert('Aviso al abrir rutina: ' + err.message);
   }
 }
+
+
 
 function seleccionarRutina(id) { abrirRutinaDetalle(id); }
 
@@ -1479,6 +1484,14 @@ function abrirEditorRutina(esNueva) {
   document.getElementById('ed-rut-nombre').value = rut.nombre;
   document.getElementById('ed-buscar-coincidente').value = '';
 
+  // Rellena el desplegable de grupos musculares del buscador
+  const selMusc = document.getElementById('ed-filtro-musculo');
+  if (selMusc) {
+    const grupos = db.gruposMusculares || DEFAULT_GRUPOS;
+    selMusc.innerHTML = `<option value="">Todos los grupos / zonas</option>` +
+      grupos.map(g => `<option value="${g}">${g}</option>`).join('');
+  }
+
   const cont = document.getElementById('ed-rut-ejercicios');
   cont.innerHTML = '';
   rut.ejercicios.forEach(ej => agregarFilaEditor(ej));
@@ -1486,6 +1499,11 @@ function abrirEditorRutina(esNueva) {
   document.getElementById('modal-rutina-editor').style.display = 'flex';
 }
 
+// Obtiene cualquier imagen/GIF guardada en el ejercicio (img1, img2, etc.)
+function obtenerFotosEjercicio(ej) {
+  if (!ej) return [];
+  return [ej.img1, ej.img2, ej.imagen, ej.img, ej.gif].filter(Boolean).map(s => String(s).trim());
+}
 
 // Muestra los ejercicios del catálogo con imágenes, grupo muscular, check e icono para ver su ficha
 function filtrarPickerRutina() {
@@ -1506,11 +1524,10 @@ function filtrarPickerRutina() {
 
   box.innerHTML = matches.length ? matches.map(e => {
     const yaEsta = nombresEnRutina.has(normalizarTexto(e.nombre));
-    const tieneFotos = Boolean(e.img1 || e.img2);
-    const fotosHtml = tieneFotos ? `
+    const fotos = obtenerFotosEjercicio(e);
+    const fotosHtml = fotos.length ? `
       <div class="picker-thumb-box">
-        ${e.img1 ? `<img src="${e.img1}" alt="${e.nombre}" loading="lazy" />` : ''}
-        ${e.img2 ? `<img src="${e.img2}" alt="${e.nombre}" loading="lazy" />` : ''}
+        ${fotos.slice(0, 2).map(src => `<img src="${src}" alt="${e.nombre}" loading="lazy" />`).join('')}
       </div>` : `<div class="picker-thumb-box"><span class="muted" style="font-size:0.7rem;">Sin img</span></div>`;
 
     return `
@@ -1526,22 +1543,22 @@ function filtrarPickerRutina() {
         <button type="button"
                 class="btn-picker-ficha"
                 title="Ver ficha completa del ejercicio"
-                onclick="verFichaEjercicioDesdePicker('${e.id}')">👁</button>
+                onclick="event.stopPropagation(); verFichaEjercicioDesdePicker('${e.id}')">👁</button>
       </div>
     `;
   }).join('') : '<span class="muted" style="padding:0.5rem;">Sin coincidencias. Usa el botón de abajo para añadirlo manual.</span>';
 }
 
-// Abre la ficha / detalle del ejercicio desde el selector de rutinas sin alterar el check
+// Abre la ficha del ejercicio ENCIMA del editor de rutinas sin alterar el check
 function verFichaEjercicioDesdePicker(id) {
+  const modalFicha = document.getElementById('modal-realizar-ejercicio');
+  if (modalFicha) modalFicha.style.zIndex = '75';
   if (typeof abrirModalRealizarEjercicio === 'function') {
     abrirModalRealizarEjercicio(id);
-  } else if (typeof abrirDetalleEjercicio === 'function') {
-    abrirDetalleEjercicio(id);
-  } else {
-    alert('No se encontró la función de ficha del ejercicio en esta versión.');
   }
 }
+
+
 
 
 // Al marcar o desmarcar el check en el buscador, lo añade o quita de la lista de la rutina
