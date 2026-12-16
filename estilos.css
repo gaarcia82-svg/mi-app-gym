@@ -1015,3 +1015,36 @@ label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted)
   padding: 0.65rem 0.75rem;
   margin-top: 0.65rem;
 }
+/* --- PICKER DE RUTINAS: MINIATURA E ICONO PARA VER FICHA DEL EJERCICIO --- */
+.picker-thumb-box {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.picker-thumb-box img {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+
+.btn-picker-ficha {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-picker-ficha:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}

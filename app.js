@@ -1486,30 +1486,63 @@ function abrirEditorRutina(esNueva) {
   document.getElementById('modal-rutina-editor').style.display = 'flex';
 }
 
-// Muestra los ejercicios del catálogo con una casilla (checkbox) que refleja si ya está en la rutina
+
+// Muestra los ejercicios del catálogo con imágenes, grupo muscular, check e icono para ver su ficha
 function filtrarPickerRutina() {
   const db = cargarDB();
-  const q = document.getElementById('ed-buscar-coincidente').value;
+  const q = document.getElementById('ed-buscar-coincidente')?.value || '';
+  const muscFiltro = document.getElementById('ed-filtro-musculo')?.value || '';
   const box = document.getElementById('ed-coincidencias-box');
+  if (!box) return;
 
   const nombresEnRutina = new Set(
     [...document.querySelectorAll('#ed-rut-ejercicios .ed-n')].map(inp => normalizarTexto(inp.value))
   );
 
-  const matches = db.catalogoEjercicios.filter(e => coincideBusqueda(`${e.nombre} ${e.musculo} ${e.disciplina}`, q));
+  const matches = db.catalogoEjercicios.filter(e =>
+    coincideBusqueda(`${e.nombre} ${e.musculo || ''} ${e.disciplina || ''} ${e.notas || ''}`, q) &&
+    (!muscFiltro || e.musculo === muscFiltro)
+  );
+
   box.innerHTML = matches.length ? matches.map(e => {
     const yaEsta = nombresEnRutina.has(normalizarTexto(e.nombre));
+    const tieneFotos = Boolean(e.img1 || e.img2);
+    const fotosHtml = tieneFotos ? `
+      <div class="picker-thumb-box">
+        ${e.img1 ? `<img src="${e.img1}" alt="${e.nombre}" loading="lazy" />` : ''}
+        ${e.img2 ? `<img src="${e.img2}" alt="${e.nombre}" loading="lazy" />` : ''}
+      </div>` : `<div class="picker-thumb-box"><span class="muted" style="font-size:0.7rem;">Sin img</span></div>`;
+
     return `
-      <label class="checklist-picker-item">
-        <input type="checkbox" ${yaEsta ? 'checked' : ''} onchange="toggleEjercicioDesdePicker('${e.id}', this.checked)" />
-        <div style="flex:1; min-width:0;">
-          <strong style="font-size:0.86rem;">${e.nombre}</strong>
-          <div class="muted" style="font-size:0.74rem;">${e.musculo} · ${e.disciplina}</div>
-        </div>
-      </label>
+      <div class="checklist-picker-item" style="display:flex; align-items:center; gap:0.5rem;">
+        <label style="display:flex; align-items:center; gap:0.55rem; flex:1; min-width:0; margin:0; cursor:pointer;">
+          <input type="checkbox" ${yaEsta ? 'checked' : ''} onchange="toggleEjercicioDesdePicker('${e.id}', this.checked)" />
+          ${fotosHtml}
+          <div style="flex:1; min-width:0;">
+            <strong style="font-size:0.88rem; display:block;">${e.nombre}</strong>
+            <div class="muted" style="font-size:0.74rem;">${e.disciplina || 'General'} · ${e.musculo || 'General'} · ${e.modo || 'bilateral'}</div>
+          </div>
+        </label>
+        <button type="button"
+                class="btn-picker-ficha"
+                title="Ver ficha completa del ejercicio"
+                onclick="verFichaEjercicioDesdePicker('${e.id}')">👁</button>
+      </div>
     `;
-  }).join('') : '<span class="muted" style="padding:0.4rem;">Sin coincidencias. Usa el botón de abajo para añadirlo manual.</span>';
+  }).join('') : '<span class="muted" style="padding:0.5rem;">Sin coincidencias. Usa el botón de abajo para añadirlo manual.</span>';
 }
+
+// Abre la ficha / detalle del ejercicio desde el selector de rutinas sin alterar el check
+function verFichaEjercicioDesdePicker(id) {
+  if (typeof abrirModalRealizarEjercicio === 'function') {
+    abrirModalRealizarEjercicio(id);
+  } else if (typeof abrirDetalleEjercicio === 'function') {
+    abrirDetalleEjercicio(id);
+  } else {
+    alert('No se encontró la función de ficha del ejercicio en esta versión.');
+  }
+}
+
 
 // Al marcar o desmarcar el check en el buscador, lo añade o quita de la lista de la rutina
 function toggleEjercicioDesdePicker(id, marcado) {
