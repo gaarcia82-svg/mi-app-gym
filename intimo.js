@@ -1,13 +1,46 @@
 // ============================================================================
-// INTIMO.JS - Calendario Mensual Íntimo, Fases del Ciclo, Caritas 😊 y Curva
+// INTIMO.JS - Calendario Mensual Íntimo, Fases del Ciclo, Caritas 😊,
+// Cambios de Frecuencia en la Curva y Descripción Interna por Fase
 // Guarda en db.intimoData dentro de MiAppGym (localStorage + Firebase).
 // ============================================================================
 
 const INTIMO_FASES_ESTILO = {
-  regla:     { nombre: 'Regla',     bg: '#ffe4e6', fg: '#9f1239', border: '#fb7185', dot: '#f43f5e', curva: 0.22 },
-  folicular: { nombre: 'Folicular', bg: '#dcfce7', fg: '#166534', border: '#4ade80', dot: '#22c55e', curva: 0.65 },
-  ovulacion: { nombre: 'Ovulación', bg: '#fef08a', fg: '#854d0e', border: '#facc15', dot: '#eab308', curva: 0.95 },
-  lutea:     { nombre: 'Lútea',     bg: '#ede9fe', fg: '#5b21b6', border: '#a78bfa', dot: '#8b5cf6', curva: 0.42 }
+  regla: {
+    nombre: 'Regla',
+    bg: '#ffe4e6',
+    fg: '#9f1239',
+    border: '#fb7185',
+    dot: '#f43f5e',
+    curva: 0.22,
+    interna: 'Bajan los estrógenos y la progesterona y se desprende el revestimiento interno del útero (endometrio). Al inicio suele haber menor energía o molestias locales leves, y a medida que avanza el sangrado muchas personas notan alivio o menos pesadez.'
+  },
+  folicular: {
+    nombre: 'Folicular',
+    bg: '#dcfce7',
+    fg: '#166534',
+    border: '#4ade80',
+    dot: '#22c55e',
+    curva: 0.65,
+    interna: 'El organismo estimula la maduración de los folículos en el ovario y van subiendo los estrógenos mientras el endometrio vuelve a crecer. La curva suele ascender con más energía, claridad mental, mejor ánimo y mayor predisposición.'
+  },
+  ovulacion: {
+    nombre: 'Ovulación',
+    bg: '#fef08a',
+    fg: '#854d0e',
+    border: '#facc15',
+    dot: '#eab308',
+    curva: 0.95,
+    interna: 'El pico hormonal desencadena la liberación del óvulo desde el ovario. Suele coincidir con el punto alto de vitalidad, energía y sensibilidad/deseo, aunque en algunos casos puede notarse una molestia leve en un lado del bajo vientre.'
+  },
+  lutea: {
+    nombre: 'Lútea',
+    bg: '#ede9fe',
+    fg: '#5b21b6',
+    border: '#a78bfa',
+    dot: '#8b5cf6',
+    curva: 0.42,
+    interna: 'Tras liberarse el óvulo sube la progesterona para preparar el revestimiento uterino; si no hay embarazo, las hormonas vuelven a caer hacia el final. La curva suele bajar y pueden aparecer más cansancio, retención de líquidos o sensibilidad emocional.'
+  }
 };
 
 let intimoMesCursor = new Date();
@@ -95,42 +128,93 @@ function renderIntimoModulo() {
   }
 
   renderMontanaRusaIntimo(estado, y, m);
+  renderGuiaFasesIntimo();
   gridWrap.innerHTML = construirMesIntimo(estado, y, m);
   actualizarPanelDiaIntimo(estado);
 }
 
-// Dibuja la curva tipo "montaña rusa" de los días del mes seleccionado
+// Pinta la explicación interna de cada fase del ciclo
+function renderGuiaFasesIntimo() {
+  const box = document.getElementById('intimo-fases-info');
+  if (!box) return;
+
+  const orden = ['regla', 'folicular', 'ovulacion', 'lutea'];
+  box.innerHTML = orden.map(clave => {
+    const f = INTIMO_FASES_ESTILO[clave];
+    return `
+      <div style="background:${f.bg}; color:${f.fg}; border:1px solid ${f.border}; border-radius:12px; padding:0.65rem 0.75rem; margin-bottom:0.5rem;">
+        <div style="display:flex; align-items:center; gap:0.4rem; font-weight:800; font-size:0.86rem; margin-bottom:0.2rem;">
+          <i class="intimo-dot" style="background:${f.dot};"></i>
+          <span>${escaparIntimo(f.nombre)}</span>
+        </div>
+        <p style="margin:0; font-size:0.82rem; line-height:1.38;">${escaparIntimo(f.interna)}</p>
+      </div>
+    `;
+  }).join('');
+}
+
+// Dibuja la curva tipo "montaña rusa" de los días del mes indicando en qué día cambia cada fase
 function renderMontanaRusaIntimo(estado, year, month) {
   const box = document.getElementById('intimo-roller-wrap');
   if (!box) return;
 
   const diasMes = new Date(year, month + 1, 0).getDate();
   const w = 600;
-  const h = 104;
-  const padX = 16;
-  const padY = 16;
+  const h = 122;
+  const padX = 20;
+  const topY = 26;
+  const botY = 98;
 
   const puntos = [];
   for (let d = 1; d <= diasMes; d++) {
     const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const fase = calcularFaseDiaIntimo(estado, iso);
     const x = diasMes === 1 ? w / 2 : padX + ((d - 1) / (diasMes - 1)) * (w - padX * 2);
-    const yPos = h - padY - fase.curva * (h - padY * 2);
+    const yPos = botY - fase.curva * (botY - topY);
     puntos.push({ d, iso, x, y: yPos, fase, tieneAmor: Boolean(estado.amorDias[iso]) });
   }
 
   const dPath = puntos.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+
+  // Detecta el primer día del mes y cada día donde cambia la fase respecto al día anterior
+  const cambios = [];
+  let ultimaXEtiqueta = -999;
+  puntos.forEach((p, i) => {
+    const esCambioFase = i === 0 || p.fase.clave !== puntos[i - 1].fase.clave;
+    if (esCambioFase) {
+      const xClamped = Math.max(24, Math.min(w - 24, p.x));
+      const mostrarEtiqueta = Math.abs(xClamped - ultimaXEtiqueta) >= 34;
+      if (mostrarEtiqueta) ultimaXEtiqueta = xClamped;
+
+      cambios.push(`
+        <g>
+          <line x1="${p.x.toFixed(1)}" y1="${topY - 6}" x2="${p.x.toFixed(1)}" y2="${botY + 4}"
+                stroke="${p.fase.dot}" stroke-width="1.2" stroke-dasharray="2 2" opacity="0.7" />
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.2"
+                  fill="${p.fase.dot}" stroke="#fff" stroke-width="1.5" />
+          ${mostrarEtiqueta ? `
+            <text x="${xClamped.toFixed(1)}" y="13" text-anchor="middle"
+                  font-size="10.5" font-weight="800" fill="var(--text)">D${p.d}</text>
+            <text x="${xClamped.toFixed(1)}" y="${h - 4}" text-anchor="middle"
+                  font-size="9" font-weight="700" fill="${p.fase.dot}">${escaparIntimo(p.fase.nombre.slice(0, 3))}</text>
+          ` : ''}
+        </g>
+      `);
+    }
+  });
+
   const marcadoresAmor = puntos.filter(p => p.tieneAmor).map(p =>
-    `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5.5" fill="#f59e0b" stroke="#fff" stroke-width="2" />`
+    `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6" fill="#f59e0b" stroke="#fff" stroke-width="2" />`
   ).join('');
 
   box.innerHTML = `
     <div class="flex-between" style="font-size:0.76rem; font-weight:700; margin-bottom:0.2rem;">
-      <span>🎢 Montaña rusa del ciclo (energía / tono)</span>
+      <span>🎢 Montaña rusa del ciclo (cambios de fase por día)</span>
       <span class="muted">Día 1 → Día ${diasMes}</span>
     </div>
     <svg viewBox="0 0 ${w} ${h}" class="intimo-roller-svg" aria-label="Curva del ciclo">
-      <path d="${dPath}" fill="none" stroke="var(--primary)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${dPath}" fill="none" stroke="var(--primary)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+      ${cambios.join('')}
       ${marcadoresAmor}
     </svg>
     <div class="intimo-leyenda">
