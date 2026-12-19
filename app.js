@@ -173,6 +173,8 @@ function refrescarVistaActual() {
   if (vistaActual === 'fascia' && typeof renderFasciaCompleto === 'function') renderFasciaCompleto();
   if (vistaActual === 'diario') { renderCalendarioAgenda(); renderAgenda(); renderResumenDiaCompleto(); renderDiario(); renderBiblioteca(); }
   if (vistaActual === 'informe') renderInforme();
+  if (vistaActual === 'wods' && typeof renderModuloWodsCompleto === 'function') renderModuloWodsCompleto();
+
 }
 
 function navegar(vista) {

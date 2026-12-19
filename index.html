@@ -64,9 +64,22 @@
       <!-- FILA 1: CUERPO Y RENDIMIENTO -->
       <div class="section-header">
         <h3>Cuerpo y Rendimiento</h3>
-        <span class="swipe-hint">Desliza →</span>
+         <span class="swipe-hint">Desliza →</span>
       </div>
       <div class="carousel-row">
+
+        <div class="visual-card grad-rose" onclick="abrirModuloWods()">
+          <div class="card-art">
+            <svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="34" r="18" stroke="#fff" stroke-width="4"/><path d="M26 12h12M32 24v10l7 4" stroke="#ffe4e6" stroke-width="4" stroke-linecap="round"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge-pill">42 WODs · 46 Ejs</span>
+            <h4>WODs y Funcional</h4>
+            <p>Chicas, Héroes, fotos grandes y timer</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+
         <div class="visual-card grad-indigo" onclick="abrirCatalogoEjercicios()">
           <div class="card-art">
             <svg viewBox="0 0 64 64" fill="none"><path d="M18 20h28M18 32h28M18 44h18" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>
@@ -1681,6 +1694,168 @@
       </div>
     </section>
 
+        <!-- =====================================================================
+         PESTALLA 2G: MÓDULO WODS Y EJERCICIOS FUNCIONALES (42 WODS + 46 EJS)
+         ===================================================================== -->
+    <section id="view-wods" class="view">
+      <div class="routine-blue-header">
+        <div class="flex-between">
+          <button class="btn-back-white" onclick="navegar('inicio')">← Inicio</button>
+          <button class="btn-glass" onclick="abrirModalNuevoWod()">+ Crear WOD</button>
+        </div>
+        <h2>🔥 WODs y Ejercicios</h2>
+        <p>21 Chicas · 21 Héroes · Consejos con escalado · Fotos con zoom</p>
+        <div class="segmented-control">
+          <button class="seg-btn active" id="wod-tab-wods" onclick="cambiarSubtabWods('wods')">🔥 42 WODs</button>
+          <button class="seg-btn" id="wod-tab-ejercicios" onclick="cambiarSubtabWods('ejercicios')">🏋️ Ejercicios</button>
+          <button class="seg-btn" id="wod-tab-glosario" onclick="cambiarSubtabWods('glosario')">📖 Aprender</button>
+        </div>
+      </div>
+
+      <!-- SUBPESTAÑA 1: SELECTOR DE 42 WODS + MODO EN VIVO -->
+      <div id="wod-panel-wods">
+        <div class="card">
+          <input type="text" id="wod-buscar" placeholder="🔍 Buscar WOD (Fran, Murph, Cindy, DT...)" oninput="renderListaWods()" />
+          <div class="quick-strip mt-1 mb-1">
+            <button class="quick-chip active" onclick="filtrarGrupoWods('Todos', this)">Todos (42+)</button>
+            <button class="quick-chip" onclick="filtrarGrupoWods('Girls', this)">👩 21 Chicas</button>
+            <button class="quick-chip" onclick="filtrarGrupoWods('Heroes', this)">🎖️ 21 Héroes</button>
+            <button class="quick-chip" onclick="filtrarGrupoWods('Mis WODs', this)">⭐ Mis WODs</button>
+          </div>
+          <div id="wod-lista-grid" class="wod-lista-grid"></div>
+        </div>
+
+        <!-- TARJETA ACTIVA DEL WOD SELECCIONADO -->
+        <div class="card">
+          <div class="flex-between mb-1">
+            <div>
+              <h3 id="wod-det-titulo" style="margin:0;">Fran</h3>
+              <span class="badge-blue" id="wod-det-grupo-badge">Girls · AFAP / For Time</span>
+              <span class="badge-blue" id="wod-det-pr-badge" style="background:#dcfce7; color:#166534; display:none;">🏆</span>
+            </div>
+            <div style="display:flex; gap:0.3rem;">
+              <button type="button" class="btn-ghost-sm" onclick="cambiarSubtabWods('glosario')" title="¿Qué significan las siglas?">📖 Siglas</button>
+              <button type="button" class="btn-ghost-sm" onclick="restaurarDefectoWodActual()" title="Volver a valores originales">↺ Defecto</button>
+            </div>
+          </div>
+
+          <div id="wod-det-prescripcion" class="wod-prescripcion-box"></div>
+
+          <!-- Fotos de los ejercicios que tocan en este WOD -->
+          <div class="flex-between mt-1">
+            <strong style="font-size:0.86rem;">📸 Ejercicios de este WOD</strong>
+            <small class="muted">Toca = consejos · 2× / 🔍 = pantalla completa</small>
+          </div>
+          <div id="wod-fotos-tira" class="wod-fotos-tira mt-1"></div>
+          <div id="wod-consejo-rapido-box" class="wod-consejo-box" style="display:none;"></div>
+
+          <!-- Ajustes modificables al vuelo -->
+          <details class="guia-box mt-1">
+            <summary>⚙️ Modificar tiempo, rondas, peso o adaptar ejercicios</summary>
+            <div class="form-grid mt-1">
+              <label>Formato
+                <select id="wod-cfg-formato" onchange="aplicarAjustesWod()">
+                  <option value="AFAP / For Time">AFAP / For Time (hacia arriba)</option>
+                  <option value="AMRAP">AMRAP (cuenta atrás)</option>
+                  <option value="EMOM">EMOM (cada minuto)</option>
+                  <option value="Rondas + Descanso">Rondas + Descanso</option>
+                </select>
+              </label>
+              <label>Tiempo / Cap (min)
+                <input type="number" id="wod-cfg-minutos" min="1" onchange="aplicarAjustesWod()" />
+              </label>
+              <label>Rondas objetivo (0 = libre)
+                <input type="number" id="wod-cfg-rondas" min="0" onchange="aplicarAjustesWod()" />
+              </label>
+              <label>Descanso entre rondas (seg)
+                <input type="number" id="wod-cfg-descanso" min="0" step="15" onchange="aplicarAjustesWod()" />
+              </label>
+              <label>Peso principal (kg)
+                <input type="number" id="wod-cfg-peso" min="0" step="0.5" onchange="aplicarAjustesWod()" />
+              </label>
+              <label>Chaleco lastrado (kg)
+                <input type="number" id="wod-cfg-chaleco" min="0" step="0.5" onchange="aplicarAjustesWod()" />
+              </label>
+              <label>Modalidad
+                <select id="wod-cfg-modalidad" onchange="aplicarAjustesWod()">
+                  <option value="Rx">Rx (Oficial)</option>
+                  <option value="Escalado">Escalado (Adaptado)</option>
+                  <option value="Adaptado">Adaptado libre</option>
+                </select>
+              </label>
+            </div>
+            <label>Editar texto / repeticiones solo para hoy</label>
+            <textarea id="wod-cfg-prescripcion" rows="3" onchange="aplicarAjustesWod()"></textarea>
+          </details>
+
+          <!-- Temporizador y Contabilizador en vivo -->
+          <div class="interval-display mt-1">
+            <span id="wod-timer-estado">Listo</span>
+            <strong id="wod-reloj" style="font-size:2.7rem;">00:00</strong>
+            <small id="wod-subinfo" class="muted">Tiempo límite</small>
+
+            <div class="btn-row-2 mt-1">
+              <button type="button" class="btn-primary-full" id="btn-wod-play" onclick="toggleTimerWod()">▶ Iniciar WOD</button>
+              <button type="button" class="btn-outline-full" onclick="reiniciarTimerWod()">↺ Reiniciar</button>
+            </div>
+            <button type="button" class="btn-ghost-sm mt-1" id="btn-wod-descanso" style="width:100%; display:none;" onclick="iniciarDescansoRondaWod()">😮‍💨 Descanso de ronda</button>
+
+            <!-- Contador gigante de rondas -->
+            <div class="wod-rondas-panel">
+              <button type="button" class="wod-btn-rnd" onclick="ajustarRondasWod(-1)">−</button>
+              <div>
+                <div style="font-size:1.75rem; font-weight:900; line-height:1;" id="wod-rondas-contador">0</div>
+                <small class="muted" id="wod-rondas-objetivo">rondas</small>
+              </div>
+              <button type="button" class="wod-btn-rnd plus" onclick="ajustarRondasWod(1)">+</button>
+            </div>
+
+            <div class="form-grid mt-1" style="margin-bottom:0; text-align:left;">
+              <label style="margin:0;">Reps extra (útil en AMRAP)
+                <input type="number" id="wod-reps-extra" value="0" min="0" />
+              </label>
+              <label style="margin:0;">Sensaciones / notas de hoy
+                <input type="text" id="wod-notas-sesion" placeholder="Ej. Partido en 5-5, buen ritmo..." />
+              </label>
+            </div>
+          </div>
+
+          <button type="button" class="btn-primary-full mt-1" style="background:#10b981;" onclick="guardarSesionWod()">💾 GUARDAR RESULTADO DEL WOD</button>
+        </div>
+
+        <div class="card">
+          <h3>📜 Tus marcas en este WOD</h3>
+          <div id="wod-historial-este" class="list-stack"></div>
+        </div>
+      </div>
+
+      <!-- SUBPESTAÑA 2: ENCICLOPEDIA DE LOS 46 EJERCICIOS -->
+      <div id="wod-panel-ejercicios" style="display:none;">
+        <div class="card">
+          <div class="form-grid">
+            <input type="text" id="wod-ej-buscar" placeholder="🔍 Buscar ejercicio o consejo..." oninput="renderEnciclopediaWods()" />
+            <select id="wod-ej-filtro-zona" onchange="renderEnciclopediaWods()">
+              <option value="">Todas las zonas</option>
+              <option value="Pierna Anterior">Pierna Anterior</option>
+              <option value="Cadena Posterior">Cadena Posterior</option>
+              <option value="Empuje">Empuje</option>
+              <option value="Tracción">Tracción</option>
+              <option value="Core / Facial / Cuello">Core / Facial / Cuello</option>
+              <option value="General">General</option>
+            </select>
+          </div>
+          <small class="muted" id="wod-ej-contador"></small>
+        </div>
+        <div id="wod-ej-lista" class="list-stack"></div>
+      </div>
+
+      <!-- SUBPESTAÑA 3: GLOSARIO EDUCATIVO -->
+      <div id="wod-panel-glosario" style="display:none;">
+        <div id="wod-glosario-lista" class="list-stack"></div>
+      </div>
+    </section>
+
+
   </main>
 
   <!-- BARRA INFERIOR FIJA DE 5 PESTAÑAS -->
@@ -2067,6 +2242,91 @@
     </div>
   </div>
 
+    <!-- MODAL 12: VISOR DE FOTO EN GRANDE (DOBLE CLIC / 🔍) -->
+  <div id="modal-wod-zoom" class="wod-zoom-modal" style="display:none;" onclick="if(event.target===this) this.style.display='none'">
+    <div class="flex-between">
+      <div>
+        <strong id="wod-zoom-titulo" style="font-size:1.05rem;">Ejercicio</strong>
+        <small id="wod-zoom-contador" style="margin-left:0.5rem; opacity:0.8;">1 / 2</small>
+      </div>
+      <button type="button" class="btn-glass" onclick="document.getElementById('modal-wod-zoom').style.display='none'">✕ Cerrar</button>
+    </div>
+    <div class="wod-zoom-stage">
+      <img id="wod-zoom-img" src="" alt="Vista ampliada" />
+    </div>
+    <div>
+      <div id="wod-zoom-nav" class="btn-row-2 mb-1">
+        <button type="button" class="btn-glass" onclick="cambiarFotoZoomWod(-1)">‹ Foto anterior</button>
+        <button type="button" class="btn-glass" onclick="cambiarFotoZoomWod(1)">Foto siguiente ›</button>
+      </div>
+      <div id="wod-zoom-consejos" style="background:rgba(255,255,255,0.1); padding:0.75rem; border-radius:12px; font-size:0.86rem;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 13: AÑADIR / CAMBIAR FOTOS DE UN EJERCICIO WOD -->
+  <div id="modal-wod-foto" class="modal" style="display:none; z-index:85;">
+    <div class="modal-content modal-lg">
+      <div class="flex-between mb-1">
+        <h3 id="wod-foto-titulo" style="margin:0;">📷 Fotos</h3>
+        <button type="button" class="btn-ghost-sm" onclick="document.getElementById('modal-wod-foto').style.display='none'">✕</button>
+      </div>
+      <input type="hidden" id="wod-foto-ej-id" />
+      <p class="muted">Puedes subir fotos recortadas desde tu móvil/PC (se comprimen solas) o pegar una ruta de tu carpeta (ej. <code>./assets/wods/fran.jpg</code>).</p>
+      <div class="form-grid mt-1">
+        <div class="photo-upload-box">
+          <label>Foto 1 (Inicio)</label>
+          <input type="file" accept="image/*" onchange="cargarArchivoFotoWod(event, 1)" />
+          <input type="text" id="wod-foto-url-1" placeholder="Ruta o URL..." oninput="actualizarPreviewFotosWod()" class="mt-1" />
+          <img id="wod-foto-prev-1" class="img-preview-thumb" style="display:none;" />
+        </div>
+        <div class="photo-upload-box">
+          <label>Foto 2 (Final)</label>
+          <input type="file" accept="image/*" onchange="cargarArchivoFotoWod(event, 2)" />
+          <input type="text" id="wod-foto-url-2" placeholder="Ruta o URL..." oninput="actualizarPreviewFotosWod()" class="mt-1" />
+          <img id="wod-foto-prev-2" class="img-preview-thumb" style="display:none;" />
+        </div>
+      </div>
+      <div class="btn-row-2 mt-1">
+        <button type="button" class="btn-primary-full" onclick="guardarFotosEjercicioWod()">💾 Guardar Fotos</button>
+        <button type="button" class="btn-outline-full" onclick="document.getElementById('modal-wod-foto').style.display='none'">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 14: CREAR UN WOD PROPIO -->
+  <div id="modal-wod-nuevo" class="modal" style="display:none;">
+    <div class="modal-content modal-lg">
+      <div class="flex-between mb-1">
+        <h3 style="margin:0;">✨ Crear mi propio WOD</h3>
+        <button type="button" class="btn-ghost-sm" onclick="document.getElementById('modal-wod-nuevo').style.display='none'">✕</button>
+      </div>
+      <div class="form-grid">
+        <label>Nombre del WOD<input type="text" id="wod-new-nombre" placeholder="Ej. WOD Garaje Express" /></label>
+        <label>Formato
+          <select id="wod-new-formato">
+            <option value="AFAP / For Time">AFAP / For Time</option>
+            <option value="AMRAP">AMRAP</option>
+            <option value="EMOM">EMOM</option>
+            <option value="Rondas + Descanso">Rondas + Descanso</option>
+          </select>
+        </label>
+        <label>Tiempo / Cap (min)<input type="number" id="wod-new-minutos" value="20" min="1" /></label>
+        <label>Rondas<input type="number" id="wod-new-rondas" value="3" min="0" /></label>
+        <label>Descanso rondas (seg)<input type="number" id="wod-new-descanso" value="0" min="0" /></label>
+        <label>Peso sugerido (kg)<input type="number" id="wod-new-peso" value="0" min="0" /></label>
+      </div>
+      <label>Descripción / Ejercicios a hacer</label>
+      <textarea id="wod-new-prescripcion" rows="3" placeholder="Ej. 3 rondas: 15 Kettlebell swings, 15 Burpees, 200m carrera..."></textarea>
+      <label>Marca qué ejercicios aparecen (para ver sus fotos y consejos)</label>
+      <div id="wod-new-ejs-box" class="checklist-picker-box" style="max-height:150px;"></div>
+      <div class="btn-row-2 mt-1">
+        <button type="button" class="btn-primary-full" onclick="guardarNuevoWodPropio()">💾 Guardar WOD</button>
+        <button type="button" class="btn-outline-full" onclick="document.getElementById('modal-wod-nuevo').style.display='none'">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+
   <!-- SCRIPTS MODULARES DE LA APLICACIÓN -->
   <script src="datos.js"></script>
   <script src="app.js"></script>
@@ -2077,6 +2337,9 @@
   <script src="turnos.js"></script>
   <script src="privado.js"></script>
   <script src="intimo.js"></script>
+  <script src="wods_datos.js"></script>
+  <script src="wods.js"></script>
+
 
   <script>
     if ('serviceWorker' in navigator) {

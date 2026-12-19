@@ -1055,3 +1055,179 @@ label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted)
   gap: 0.35rem;
   flex-shrink: 0;
 }
+/* ============================================================================
+   ESTILOS MÓDULO WODS Y EJERCICIOS (WODS.JS)
+   ============================================================================ */
+.wod-lista-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.45rem;
+  max-height: 215px;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.wod-list-chip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.55rem 0.65rem;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.wod-list-chip strong { display: block; font-size: 0.88rem; }
+.wod-list-chip small { display: block; font-size: 0.7rem; color: var(--muted); }
+.wod-list-chip.active {
+  background: rgba(37, 99, 235, 0.12);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary) inset;
+}
+
+.wod-prescripcion-box {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 12px;
+  padding: 0.75rem 0.9rem;
+  white-space: pre-wrap;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.wod-fotos-tira {
+  display: flex;
+  gap: 0.65rem;
+  overflow-x: auto;
+  padding-bottom: 0.45rem;
+}
+
+.wod-ej-mini-card {
+  flex: 0 0 155px;
+  min-width: 155px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.wod-mini-media-wrap,
+.wod-enc-photo-slot {
+  position: relative;
+}
+
+.wod-mini-media-wrap img {
+  width: 100%;
+  height: 108px;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+}
+
+.wod-mini-placeholder {
+  width: 100%;
+  height: 108px;
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+}
+
+.wod-zoom-fab {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  background: rgba(15, 23, 42, 0.76);
+  color: #fff;
+  border: none;
+  border-radius: 99px;
+  width: 30px;
+  height: 30px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wod-mini-info {
+  padding: 0.45rem 0.55rem;
+  cursor: pointer;
+}
+.wod-mini-info strong { display: block; font-size: 0.8rem; line-height: 1.2; }
+.wod-mini-info small { display: block; font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+.wod-consejo-box {
+  background: var(--surface-soft);
+  border: 1px solid var(--primary);
+  border-radius: 14px;
+  padding: 0.75rem 0.9rem;
+  margin-top: 0.6rem;
+}
+
+.wod-rondas-panel {
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.65rem;
+}
+
+.wod-btn-rnd {
+  height: 52px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.5rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.wod-btn-rnd.plus {
+  background: #10b981;
+  color: #fff;
+  border-color: #10b981;
+}
+
+/* Visor a pantalla completa (Lightbox) */
+.wod-zoom-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.92);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1rem;
+  color: #fff;
+}
+
+.wod-zoom-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin: 0.5rem 0;
+}
+
+.wod-zoom-stage img {
+  max-width: 100%;
+  max-height: 66vh;
+  border-radius: 14px;
+  object-fit: contain;
+  background: #0f172a;
+}

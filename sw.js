@@ -4,7 +4,7 @@
 // y sin internet, pero SIEMPRE deja pasar libremente los datos de Firebase.
 // ============================================================================
 
-const CACHE_NAME = 'miappgym-v7-intimo-roller';
+const CACHE_NAME = 'miappgym-v8-wods-completo';
 const ASSETS = [
   './',
   './index.html',
@@ -18,8 +18,11 @@ const ASSETS = [
   './turnos.js',
   './privado.js',
   './intimo.js',
+  './wods_datos.js',
+  './wods.js',
   './manifest.json'
 ];
+
 
 // Al instalar, guarda en caché los archivos principales y activa al instante
 self.addEventListener('install', (e) => {
