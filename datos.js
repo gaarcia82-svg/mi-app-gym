@@ -192,7 +192,8 @@ const DEFAULT_STATE = {
   bjjData: { progreso: {}, zfight: [], reels: [], diario: [] },
   estudioHistorial: [],
   anatomiaFotos: {},
-  fasciaData: { diario: [], favoritos: [], fotos: {}, ultimoTest: null }
+  fasciaData: { diario: [], favoritos: [], fotos: {}, ultimoTest: null },
+  hipoData: { evaluaciones: [], enlaces: [], fotos: {}, customEjercicios: [], semanasHechas: {}, quizScore: null }
 };
 
 // --- 9. UTILIDADES DE BÚSQUEDA Y FECHA/HORA ---
@@ -249,7 +250,9 @@ function cargarDB() {
       bjjData: Object.assign({ progreso: {}, zfight: [], reels: [], diario: [] }, parsed.bjjData || {}),
       estudioHistorial: Array.isArray(parsed.estudioHistorial) ? parsed.estudioHistorial : [],
       anatomiaFotos: parsed.anatomiaFotos || {},
-      fasciaData: Object.assign({ diario: [], favoritos: [], fotos: {}, ultimoTest: null }, parsed.fasciaData || {})
+      fasciaData: Object.assign({ diario: [], favoritos: [], fotos: {}, ultimoTest: null }, parsed.fasciaData || {}),
+      hipoData: Object.assign({ evaluaciones: [], enlaces: [], fotos: {}, customEjercicios: [], semanasHechas: {}, quizScore: null }, parsed.hipoData || {})
+
     };
   } catch (e) {
     return JSON.parse(JSON.stringify(DEFAULT_STATE));

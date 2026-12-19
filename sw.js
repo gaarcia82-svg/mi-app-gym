@@ -4,7 +4,7 @@
 // y sin internet, pero SIEMPRE deja pasar libremente los datos de Firebase.
 // ============================================================================
 
-const CACHE_NAME = 'miappgym-v8-wods-completo';
+const CACHE_NAME = 'miappgym-v8-hipopresivos';
 const ASSETS = [
   './',
   './index.html',
@@ -20,7 +20,9 @@ const ASSETS = [
   './intimo.js',
   './wods_datos.js',
   './wods.js',
-  './manifest.json'
+  './manifest.json',
+  './hipo_datos.js',
+  './hipopresivos.js'
 ];
 
 
