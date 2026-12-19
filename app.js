@@ -175,7 +175,7 @@ function refrescarVistaActual() {
   if (vistaActual === 'informe') renderInforme();
   if (vistaActual === 'wods' && typeof renderModuloWodsCompleto === 'function') renderModuloWodsCompleto();
   if (vistaActual === 'hipopresivos' && typeof renderHipoVistaActual === 'function') renderHipoVistaActual();
-
+  if (vistaActual === 'core' && typeof renderCoreVistaActual === 'function') renderCoreVistaActual();
 
 }
 

@@ -4,7 +4,7 @@
 // y sin internet, pero SIEMPRE deja pasar libremente los datos de Firebase.
 // ============================================================================
 
-const CACHE_NAME = 'miappgym-v8-hipopresivos';
+const CACHE_NAME = 'miappgym-v9-core';
 const ASSETS = [
   './',
   './index.html',
@@ -22,7 +22,10 @@ const ASSETS = [
   './wods.js',
   './manifest.json',
   './hipo_datos.js',
-  './hipopresivos.js'
+  './hipopresivos.js',
+  './core_datos.js',
+  './core.js',
+
 ];
 
 

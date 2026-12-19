@@ -116,6 +116,17 @@
           </div>
         </div>
 
+                <!-- Abdominales y Core -->
+        <div class="visual-card" style="background:linear-gradient(135deg, #ea580c, #b91c1c);" onclick="abrirModuloCore()">
+          <div class="card-body">
+            <span class="badge-pill">Aprendiz → Maestro</span>
+            <h4>Abdominales y Core</h4>
+            <p>Transverso, oblicuos, Big 3 y rutinas</p>
+            <div class="card-arrow">Entrar →</div>
+          </div>
+        </div>
+
+
         <div class="visual-card grad-slate" onclick="abrirBjjCompleto()">
           <div class="card-art">
             <svg viewBox="0 0 64 64" fill="none"><path d="M16 24h32l-4 18H20l-4-18z" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M14 34h36" stroke="#93c5fd" stroke-width="4"/></svg>
@@ -1297,6 +1308,271 @@
             </select>
           </div>
           <div id="hipo-enlaces-lista"></div>
+        </div>
+      </div>
+    </section>
+
+
+        <!-- =====================================================================
+         PANTALLA: ESCUELA Y ENTRENADOR DE ABDOMINALES Y CORE
+         ===================================================================== -->
+    <section id="view-core" class="view">
+      <div class="routine-blue-header" style="background:linear-gradient(135deg, #ea580c, #991b1b);">
+        <div class="flex-between">
+          <button class="btn-back-white" onclick="navegar('inicio')">← Inicio</button>
+          <span class="badge-blue" style="background:rgba(255,255,255,0.2); color:#fff;">Sin material · 24 Ejercicios</span>
+        </div>
+        <h2>🛡️ Abdominales y Core · Escuela Funcional</h2>
+        <p>De aprendiz a maestro: transverso, oblicuos, control pélvico y rutinas guiadas</p>
+        <div class="segmented-control">
+          <button class="seg-btn active" id="core-tab-academia" onclick="cambiarSubtabCore('academia')">🎓 Academia</button>
+          <button class="seg-btn" id="core-tab-biblioteca" onclick="cambiarSubtabCore('biblioteca')">📚 Biblioteca</button>
+          <button class="seg-btn" id="core-tab-rutinas" onclick="cambiarSubtabCore('rutinas')">🧩 Rutinas</button>
+          <button class="seg-btn" id="core-tab-entrenar" onclick="cambiarSubtabCore('entrenar')">⏱️ Entrenar</button>
+          <button class="seg-btn" id="core-tab-videos" onclick="cambiarSubtabCore('videos')">🎬 Vídeos</button>
+        </div>
+      </div>
+
+      <!-- SUBPESTAÑA 1: ACADEMIA + AUTOTEST + QUIZ -->
+      <div id="core-panel-academia">
+        <div class="card">
+          <h3>🧬 Mapa de tus 4 Capas del Core</h3>
+          <p class="muted">Toca cada bloque para entender qué hace y cómo sentirlo bien:</p>
+          <div class="core-capas-grid mt-1">
+            <button type="button" id="core-capa-btn-transverso" class="core-capa-btn active" onclick="seleccionarCapaCore('transverso')">🛡️ Transverso<br/><small>Corsé profundo</small></button>
+            <button type="button" id="core-capa-btn-oblicuos" class="core-capa-btn" onclick="seleccionarCapaCore('oblicuos')">🔄 Oblicuos<br/><small>Giro y laterales</small></button>
+            <button type="button" id="core-capa-btn-recto" class="core-capa-btn" onclick="seleccionarCapaCore('recto')">🧱 Recto Abdominal<br/><small>Flexión y pelvis</small></button>
+            <button type="button" id="core-capa-btn-equilibrio" class="core-capa-btn" onclick="seleccionarCapaCore('equilibrio')">⚖️ Psoas y Glúteo<br/><small>Salud lumbar</small></button>
+          </div>
+          <div id="core-capa-info"></div>
+        </div>
+
+        <div class="card">
+          <h3>📖 Principios de Maestro</h3>
+          <div id="core-teoria-lista"></div>
+        </div>
+
+        <div class="card">
+          <h3>🧭 Autotest: ¿Cuál es tu nivel hoy?</h3>
+          <p class="muted">Haz estas 4 pruebas sin dolor y guarda tu punto de partida:</p>
+          <div class="form-grid mt-1">
+            <label>Plancha de codos perfecta (segundos)
+              <input type="number" id="core-test-plancha" placeholder="Ej. 45" />
+            </label>
+            <label>Plancha lateral limpia por lado (seg)
+              <input type="number" id="core-test-lateral" placeholder="Ej. 30" />
+            </label>
+            <label>¿Puedes mantener la lumbar pegada en Dead Bug?
+              <select id="core-test-control">
+                <option value="bajo">Me cuesta / se despega la lumbar</option>
+                <option value="medio">Lo controlo con rodillas algo dobladas</option>
+                <option value="alto">Control total extendiendo al máximo</option>
+              </select>
+            </label>
+            <label>En Bird Dog, ¿se balancea tu cadera?
+              <select id="core-test-birddog">
+                <option value="inestable">Sí, me cuesta mantener el equilibrio</option>
+                <option value="firme">No, espalda fija como una mesa</option>
+              </select>
+            </label>
+          </div>
+          <button type="button" class="btn-primary-full mt-1" onclick="guardarAutotestCore()">🎯 Calcular y Guardar Nivel</button>
+          <div id="core-test-historial" class="list-stack mt-1"></div>
+        </div>
+
+        <div class="card" id="core-quiz-box"></div>
+      </div>
+
+      <!-- SUBPESTAÑA 2: BIBLIOTECA PROPIA (CON BUSCADOR DE FOTOS/GIF) -->
+      <div id="core-panel-biblioteca" style="display:none;">
+        <div class="card">
+          <input type="text" id="core-biblio-buscar" placeholder="🔍 Buscar ejercicio (ej. Dead Bug, oblicuos, plancha, McGill)..." oninput="renderCoreBiblioteca()" />
+          <div class="quick-strip mt-1">
+            <button type="button" class="quick-chip active" onclick="filtrarZonaCore('Todas', this)">Todas</button>
+            <button type="button" class="quick-chip" onclick="filtrarZonaCore('Transverso', this)">🛡️ Transverso</button>
+            <button type="button" class="quick-chip" onclick="filtrarZonaCore('Oblicuos', this)">🔄 Oblicuos</button>
+            <button type="button" class="quick-chip" onclick="filtrarZonaCore('Core Global', this)">🧱 Core Global</button>
+            <button type="button" class="quick-chip" onclick="filtrarZonaCore('Inferior / Retroversión', this)">📐 Inferior</button>
+            <button type="button" class="quick-chip" onclick="filtrarZonaCore('Superior / Flexión', this)">⬆️ Superior</button>
+            <button type="button" class="quick-chip" onclick="filtrarZonaCore('Espalda / Glúteo', this)">⚖️ Espalda</button>
+          </div>
+          <div class="form-grid mt-1">
+            <select id="core-filtro-nivel" onchange="renderCoreBiblioteca()">
+              <option value="Todos">Todos los niveles</option>
+              <option value="1 - Aprendiz">1 - Aprendiz</option>
+              <option value="2 - Intermedio">2 - Intermedio</option>
+              <option value="3 - Maestro">3 - Maestro</option>
+            </select>
+            <select id="core-filtro-equipo" onchange="renderCoreBiblioteca()">
+              <option value="Todos">Todo el material</option>
+              <option value="Sin material">Sin material (Actual)</option>
+              <option value="Pelota suiza">Pelota suiza (Futuro)</option>
+              <option value="Mancuernas / Kettlebell">Mancuernas / KB (Futuro)</option>
+              <option value="Barra / TRX">Barra / TRX (Futuro)</option>
+              <option value="Rueda abdominal">Rueda abdominal (Futuro)</option>
+            </select>
+          </div>
+
+          <details class="guia-box mt-1" style="margin-bottom:0;">
+            <summary>➕ Añadir ejercicio propio (sin material o con material futuro)</summary>
+            <div class="form-grid mt-1">
+              <input type="text" id="core-new-nombre" placeholder="Nombre del ejercicio..." />
+              <input type="text" id="core-new-buscar" placeholder="Nombre en inglés para buscar foto/GIF..." />
+              <select id="core-new-zona">
+                <option value="Transverso">Transverso</option>
+                <option value="Oblicuos">Oblicuos</option>
+                <option value="Core Global">Core Global</option>
+                <option value="Inferior / Retroversión">Inferior / Retroversión</option>
+                <option value="Superior / Flexión">Superior / Flexión</option>
+                <option value="Espalda / Glúteo">Espalda / Glúteo</option>
+              </select>
+              <select id="core-new-funcion">
+                <option value="Anti-extensión">Anti-extensión</option>
+                <option value="Anti-rotación">Anti-rotación</option>
+                <option value="Anti-inclinación">Anti-inclinación</option>
+                <option value="Flexión controlada">Flexión controlada</option>
+                <option value="Estabilidad">Estabilidad</option>
+              </select>
+              <select id="core-new-nivel">
+                <option value="1 - Aprendiz">1 - Aprendiz</option>
+                <option value="2 - Intermedio">2 - Intermedio</option>
+                <option value="3 - Maestro">3 - Maestro</option>
+              </select>
+              <select id="core-new-equipo">
+                <option value="Sin material">Sin material</option>
+                <option value="Pelota suiza">Pelota suiza</option>
+                <option value="Mancuernas / Kettlebell">Mancuernas / Kettlebell</option>
+                <option value="Barra / TRX">Barra / TRX</option>
+                <option value="Rueda abdominal">Rueda abdominal</option>
+              </select>
+              <select id="core-new-modo">
+                <option value="tiempo">Por tiempo</option>
+                <option value="unilateral">Por lado (Izq. / Der.)</option>
+                <option value="bilateral">Repeticiones</option>
+              </select>
+            </div>
+            <textarea id="core-new-como" rows="2" placeholder="Cómo realizarlo bien..."></textarea>
+            <input type="text" id="core-new-errores" placeholder="Errores a evitar (opcional)" class="mt-1" />
+            <button type="button" class="btn-primary-full mt-1" onclick="guardarEjCustomCore()">Guardar en Biblioteca</button>
+          </details>
+        </div>
+
+        <div id="core-biblio-lista"></div>
+      </div>
+
+      <!-- SUBPESTAÑA 3: RUTINAS + GENERADOR + CREADOR -->
+      <div id="core-panel-rutinas" style="display:none;">
+        <div class="card">
+          <h3>⚡ Generador Rápido de Rutina (Sin Material)</h3>
+          <p class="muted">Elige qué quieres trabajar hoy y te monto una sesión equilibrada al instante:</p>
+          <div class="form-grid mt-1">
+            <select id="core-gen-foco">
+              <option value="Core Global">🥋 Core Completo (4 patrones)</option>
+              <option value="Transverso">🛡️ Transverso / Faja Profunda</option>
+              <option value="Oblicuos">🔄 Oblicuos y Cintura</option>
+              <option value="Inferior / Retroversión">📐 Inferior / Retroversión</option>
+              <option value="Espalda / Glúteo">⚖️ Espalda Sana / Glúteo</option>
+            </select>
+            <select id="core-gen-nivel">
+              <option value="Todos">Cualquier nivel</option>
+              <option value="1 - Aprendiz">Solo Aprendiz</option>
+              <option value="2 - Intermedio">Hasta Intermedio</option>
+              <option value="3 - Maestro">Hasta Maestro</option>
+            </select>
+          </div>
+          <button type="button" class="btn-primary-full mt-1" onclick="generarRutinaInteligenteCore()">⚡ Generar y Entrenar Ahora</button>
+        </div>
+
+        <div class="card">
+          <details class="guia-box" style="margin:0;">
+            <summary>🛠️ Crear mi propia rutina de Core</summary>
+            <div class="form-grid mt-1">
+              <input type="text" id="core-build-nombre" placeholder="Nombre (ej. Mis Oblicuos Express)" />
+              <select id="core-build-enfoque">
+                <option value="Oblicuos">Oblicuos</option>
+                <option value="Transverso">Transverso</option>
+                <option value="Core Global">Core Global</option>
+                <option value="Espalda Sana">Espalda Sana</option>
+                <option value="Inferior / Retroversión">Inferior / Retroversión</option>
+              </select>
+              <label>Trabajo (s)<input type="number" id="core-build-trab" value="30" min="10" /></label>
+              <label>Descanso (s)<input type="number" id="core-build-desc" value="15" min="5" /></label>
+              <label>Rondas<input type="number" id="core-build-rondas" value="3" min="1" /></label>
+            </div>
+            <label class="mt-1">Marca los ejercicios:</label>
+            <div id="core-builder-ejercicios" class="list-stack" style="max-height:220px; overflow-y:auto; padding-right:4px;"></div>
+            <button type="button" class="btn-primary-full mt-1" onclick="guardarRutinaCustomCore()">💾 Guardar Rutina Propia</button>
+          </details>
+        </div>
+
+        <div id="core-rutinas-lista"></div>
+      </div>
+
+      <!-- SUBPESTAÑA 4: ENTRENAR EN VIVO -->
+      <div id="core-panel-entrenar" style="display:none;">
+        <div class="card">
+          <div class="flex-between mb-1">
+            <h3 id="core-run-titulo" style="margin:0;">⏱️ Circuito Core</h3>
+            <button type="button" class="btn-ghost-sm" onclick="toggleVozEntrenoVivo()">🔊 Voz On/Off</button>
+          </div>
+
+          <div id="core-run-tira" class="quick-strip mb-1"></div>
+
+          <div id="core-run-card" style="background:var(--surface-soft); padding:0.75rem; border-radius:14px; border:1px solid var(--border);"></div>
+
+          <div class="resp-config mt-1">
+            <label>Trabajo (s)<input type="number" id="core-run-trab" value="30" min="10" onchange="aplicarAjustesCoreVivo()" /></label>
+            <label>Descanso (s)<input type="number" id="core-run-desc" value="15" min="5" onchange="aplicarAjustesCoreVivo()" /></label>
+            <label>Rondas<input type="number" id="core-run-rondas" value="3" min="1" onchange="aplicarAjustesCoreVivo()" /></label>
+          </div>
+
+          <div id="core-live-stage" class="core-live-stage">
+            <div id="core-fase-lbl" style="font-weight:800; font-size:1rem;">Preparado para empezar</div>
+            <div id="core-reloj" style="font-size:3rem; font-weight:900; margin:0.25rem 0;">30s</div>
+            <div id="core-prog-lbl" style="font-size:0.85rem; opacity:0.9;">Ronda 1/3 · Bloque 1/4</div>
+          </div>
+
+          <div class="btn-row-2">
+            <button type="button" class="btn-primary-full" id="btn-core-play" onclick="toggleTimerCore()">▶ Iniciar Circuito</button>
+            <button type="button" class="btn-outline-full" onclick="avanzarPasoCore(false)">Siguiente →</button>
+          </div>
+
+          <div class="voice-row mt-1">
+            <input type="text" id="core-notas-sesion" placeholder="Sensaciones (ej. lumbar firme, subo a 35s)..." />
+            <button type="button" class="btn-mic" onclick="dictarPorVoz('core-notas-sesion')">🎤</button>
+          </div>
+
+          <div class="btn-row-2 mt-1">
+            <button type="button" class="btn-ghost-sm" onclick="resetTimerCore()">↺ Reiniciar</button>
+            <button type="button" class="btn-primary-full" style="background:#10b981;" onclick="guardarSesionCore()">💾 Guardar sesión hoy</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBPESTAÑA 5: VÍDEOS YOUTUBE Y ENLACES -->
+      <div id="core-panel-videos" style="display:none;">
+        <div class="card">
+          <h3>🎬 Guardar Vídeo de YouTube o Web de Core</h3>
+          <div class="form-grid">
+            <input type="text" id="core-url-titulo" placeholder="Título (ej. Técnica Big 3 McGill)" />
+            <select id="core-url-cat">
+              <option value="Técnica">🧭 Técnica</option>
+              <option value="Rutina Oblicuos">🔄 Rutina Oblicuos</option>
+              <option value="Transverso / Bracing">🛡️ Transverso / Bracing</option>
+              <option value="Core BJJ / Funcional">🥋 Core Funcional</option>
+            </select>
+          </div>
+          <input type="url" id="core-url-dir" placeholder="Pega aquí el enlace de YouTube o web..." />
+          <div class="voice-row mt-1">
+            <input type="text" id="core-url-nota" placeholder="Apunte o minuto clave (opcional)..." />
+            <button type="button" class="btn-mic" onclick="dictarPorVoz('core-url-nota')">🎤</button>
+          </div>
+          <button type="button" class="btn-primary-full" onclick="guardarEnlaceCore()">+ Guardar Vídeo</button>
+        </div>
+
+        <div class="card">
+          <h3>📚 Tu Videoteca de Core</h3>
+          <div id="core-videos-lista"></div>
         </div>
       </div>
     </section>
@@ -2598,6 +2874,9 @@
   <script src="wods.js"></script>
   <script src="hipo_datos.js"></script>
   <script src="hipopresivos.js"></script>
+  <script src="core_datos.js"></script>
+  <script src="core.js"></script>
+
 
 
 

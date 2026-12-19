@@ -193,7 +193,9 @@ const DEFAULT_STATE = {
   estudioHistorial: [],
   anatomiaFotos: {},
   fasciaData: { diario: [], favoritos: [], fotos: {}, ultimoTest: null },
-  hipoData: { evaluaciones: [], enlaces: [], fotos: {}, customEjercicios: [], semanasHechas: {}, quizScore: null }
+  hipoData: { evaluaciones: [], enlaces: [], fotos: {}, customEjercicios: [], semanasHechas: {}, quizScore: null },
+  coreData: { rutinasCustom: [], ejerciciosCustom: [], fotos: {}, enlaces: [], tests: [], quizScore: null }
+
 };
 
 // --- 9. UTILIDADES DE BÚSQUEDA Y FECHA/HORA ---
@@ -251,7 +253,9 @@ function cargarDB() {
       estudioHistorial: Array.isArray(parsed.estudioHistorial) ? parsed.estudioHistorial : [],
       anatomiaFotos: parsed.anatomiaFotos || {},
       fasciaData: Object.assign({ diario: [], favoritos: [], fotos: {}, ultimoTest: null }, parsed.fasciaData || {}),
-      hipoData: Object.assign({ evaluaciones: [], enlaces: [], fotos: {}, customEjercicios: [], semanasHechas: {}, quizScore: null }, parsed.hipoData || {})
+      hipoData: Object.assign({ evaluaciones: [], enlaces: [], fotos: {}, customEjercicios: [], semanasHechas: {}, quizScore: null }, parsed.hipoData || {}),
+      coreData: Object.assign({ rutinasCustom: [], ejerciciosCustom: [], fotos: {}, enlaces: [], tests: [], quizScore: null }, parsed.coreData || {})
+
 
     };
   } catch (e) {

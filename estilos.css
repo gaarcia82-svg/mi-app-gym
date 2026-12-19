@@ -1388,3 +1388,102 @@ label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted)
   object-fit: contain;
   background: #000;
 }
+
+/* ============================================================================
+   ESTILOS MÓDULO ABDOMINALES Y CORE (CORE.JS)
+   ============================================================================ */
+.core-capas-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.45rem;
+  margin-bottom: 0.7rem;
+}
+.core-capa-btn {
+  background: var(--surface-soft);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 0.6rem 0.5rem;
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.18s ease;
+}
+.core-capa-btn.active {
+  background: #ea580c;
+  color: #fff;
+  border-color: #ea580c;
+}
+
+.core-quiz-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  margin: 0;
+  color: var(--text);
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.core-photo-slot {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  min-height: 135px;
+}
+.core-photo-slot img {
+  width: 100%;
+  height: 145px;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+}
+.core-photo-empty {
+  height: 145px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.core-zoom-btn {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.25rem 0.45rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.core-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  background: var(--surface-soft);
+  padding: 0.45rem 0.65rem;
+  border-radius: 10px;
+  border: 1px dashed var(--border);
+}
+
+.core-live-stage {
+  border-radius: 20px;
+  padding: 1.3rem 1rem;
+  text-align: center;
+  color: #fff;
+  margin: 0.75rem 0;
+  transition: background 0.35s ease;
+}
