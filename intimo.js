@@ -400,6 +400,13 @@ function actualizarPanelDiaIntimo(estado) {
   if (btnAmor) {
     btnAmor.textContent = tieneAmor ? '😊 Quitar carita 😊' : '😊 Poner carita 😊';
   }
+
+    const btnRegla = document.querySelector('button[onclick="marcarInicioReglaEnDiaSel()"]');
+  if (btnRegla) {
+    const tieneRegla = Boolean(estado.reglaDias && estado.reglaDias[intimoDiaSel]);
+    btnRegla.textContent = tieneRegla ? '🩸 Quitar regla este día' : '🩸 Inicio regla este día';
+  }
+
   if (inpNota) {
     inpNota.value = estado.notasDias[intimoDiaSel] || '';
   }
@@ -430,28 +437,31 @@ function toggleAmorDiaIntimo() {
   if (typeof renderModuloPrivado === 'function') renderModuloPrivado();
 }
 
-// Ahora marcar regla solo añade ese día en privado.js (sin mover reglas anteriores)
+// Pone o quita el día de regla en privado.js (sin mover reglas anteriores)
 function marcarInicioReglaEnDiaSel() {
   const db = cargarDB();
   db.intimidadData = db.intimidadData || { registros: [] };
-  const yaEsta = db.intimidadData.registros.some(r => r.tipo === 'regla' && r.fecha === intimoDiaSel);
-  if (yaEsta) {
-    alert(`El ${intimoDiaSel} ya estaba marcado como día de regla.`);
-    return;
+  const regs = db.intimidadData.registros;
+  const idx = regs.findIndex(r => r.tipo === 'regla' && r.fecha === intimoDiaSel);
+
+  if (idx >= 0) {
+    regs.splice(idx, 1); // Si ya estaba marcada, la quita
+  } else {
+    regs.unshift({
+      id: 'priv-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      fecha: intimoDiaSel,
+      hora: typeof horaActualHHMM === 'function' ? horaActualHHMM() : '',
+      tipo: 'regla',
+      comoFue: '',
+      motivo: '',
+      nota: 'Inicio de regla'
+    });
   }
-  db.intimidadData.registros.unshift({
-    id: 'priv-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-    fecha: intimoDiaSel,
-    hora: typeof horaActualHHMM === 'function' ? horaActualHHMM() : '',
-    tipo: 'regla',
-    comoFue: '',
-    motivo: '',
-    nota: 'Inicio de regla'
-  });
   guardarDB(db);
   renderIntimoModulo();
   if (typeof renderModuloPrivado === 'function') renderModuloPrivado();
 }
+
 
 function guardarNotaDiaIntimo(texto) {
   const estado = obtenerEstadoIntimo();
