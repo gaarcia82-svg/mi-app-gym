@@ -66,6 +66,8 @@ function registrarPrivadoRapido(tipo) {
   if (document.getElementById('priv-motivo-texto')) document.getElementById('priv-motivo-texto').value = '';
 
   renderModuloPrivado();
+  if (typeof renderIntimoModulo === 'function') renderIntimoModulo();
+
 }
 
 function borrarEntradaPrivada(id) {
@@ -75,6 +77,8 @@ function borrarEntradaPrivada(id) {
   data.registros = data.registros.filter(r => r.id !== id);
   guardarDatosPrivados(data);
   renderModuloPrivado();
+  if (typeof renderIntimoModulo === 'function') renderIntimoModulo();
+
 }
 
 function alternarRangoPersonalizadoPrivado() {
@@ -189,6 +193,11 @@ function renderModuloPrivado() {
     `;
   }
 
+  const boxCiclo = document.getElementById('priv-ciclo-resumen');
+  if (boxCiclo && typeof calcularResumenCicloDesdeRegistros === 'function') {
+    boxCiclo.textContent = calcularResumenCicloDesdeRegistros(data.registros).texto;
+  }
+  
   const histEl = document.getElementById('priv-historial-lista');
   if (histEl) {
     if (!filtrados.length) {

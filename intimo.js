@@ -1,7 +1,8 @@
 // ============================================================================
 // INTIMO.JS - Calendario Mensual Íntimo, Fases del Ciclo, Caritas 😊,
 // Cambios de Frecuencia en la Curva y Descripción Interna por Fase
-// Guarda en db.intimoData dentro de MiAppGym (localStorage + Firebase).
+// Enlazado directamente con db.intimidadData.registros (privado.js).
+// No reescribe el pasado y aprende la media real con 2+ inicios de regla.
 // ============================================================================
 
 const INTIMO_FASES_ESTILO = {
@@ -54,42 +55,153 @@ function escaparIntimo(txt) {
     .replace(/"/g, '&quot;');
 }
 
-function obtenerEstadoIntimo() {
-  const db = cargarDB();
-  const raw = db.intimoData || {};
-  const hoy = typeof hoyISO === 'function' ? hoyISO() : new Date().toISOString().slice(0, 10);
-
-  return {
-    inicioRegla: raw.inicioRegla || hoy,
-    duracionCiclo: Math.max(20, Math.min(45, Number(raw.duracionCiclo) || 28)),
-    diasRegla: Math.max(1, Math.min(10, Number(raw.diasRegla) || 5)),
-    amorDias: raw.amorDias && typeof raw.amorDias === 'object' ? raw.amorDias : {},
-    notasDias: raw.notasDias && typeof raw.notasDias === 'object' ? raw.notasDias : {}
-  };
-}
-
-function guardarEstadoIntimo(estado) {
-  const db = cargarDB();
-  db.intimoData = estado;
-  guardarDB(db);
-}
-
 function diffDiasLocal(isoBase, isoTarget) {
   const [y1, m1, d1] = isoBase.split('-').map(Number);
   const [y2, m2, d2] = isoTarget.split('-').map(Number);
   return Math.floor((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
 }
 
-// Calcula la fase estimada según el día del ciclo (1..duracionCiclo)
+// Detecta los "inicios de regla" reales (si marcas varios días seguidos, solo cuenta el 1º como inicio)
+function obtenerIniciosReglaDesdeRegistros(registros = []) {
+  const fechas = [...new Set(
+    registros.filter(r => r && r.tipo === 'regla' && r.fecha).map(r => r.fecha)
+  )].sort();
+
+  const inicios = [];
+  fechas.forEach(f => {
+    if (!inicios.length) {
+      inicios.push(f);
+    } else {
+      const diff = diffDiasLocal(inicios[inicios.length - 1], f);
+      // Si hay más de 7 días desde el último inicio, es una nueva regla
+      if (diff > 7) inicios.push(f);
+    }
+  });
+  return inicios;
+}
+
+// Calcula la media real aprendiendo de todas las reglas registradas
+function calcularResumenCicloDesdeRegistros(registros = []) {
+  const inicios = obtenerIniciosReglaDesdeRegistros(registros);
+  if (inicios.length < 2) {
+    return {
+      listo: false,
+      inicios,
+      mediaDias: 28,
+      texto: inicios.length === 0
+        ? 'Ciclo en calibración: aún no hay reglas registradas.'
+        : `1 regla registrada (${inicios[0]}). Registra al menos 2 inicios para calcular tu media real.`
+    };
+  }
+
+  const intervalos = [];
+  for (let i = 1; i < inicios.length; i++) {
+    const d = diffDiasLocal(inicios[i - 1], inicios[i]);
+    if (d >= 15 && d <= 60) intervalos.push(d);
+  }
+
+  if (!intervalos.length) {
+    return {
+      listo: false,
+      inicios,
+      mediaDias: 28,
+      texto: 'Las fechas de regla están muy juntas o separadas; revisa los registros.'
+    };
+  }
+
+  const mediaDias = Math.round(intervalos.reduce((a, b) => a + b, 0) / intervalos.length);
+  const ultima = inicios[inicios.length - 1];
+  const proximaDate = new Date(`${ultima}T00:00:00`);
+  proximaDate.setDate(proximaDate.getDate() + mediaDias);
+  const proxima = `${proximaDate.getFullYear()}-${String(proximaDate.getMonth() + 1).padStart(2, '0')}-${String(proximaDate.getDate()).padStart(2, '0')}`;
+
+  return {
+    listo: true,
+    inicios,
+    mediaDias,
+    ultima,
+    proxima,
+    texto: `Basado en ${intervalos.length} ciclo(s): media ${mediaDias} días · Próxima estimada: ${proxima}`
+  };
+}
+
+function obtenerEstadoIntimo() {
+  const db = cargarDB();
+  const raw = db.intimoData || {};
+  const privRegs = (db.intimidadData && Array.isArray(db.intimidadData.registros))
+    ? db.intimidadData.registros
+    : [];
+
+  const resumen = calcularResumenCicloDesdeRegistros(privRegs);
+  const amorDias = {};
+  const reglaDias = {};
+
+  privRegs.forEach(r => {
+    if (r.tipo === 'encuentro' && r.fecha) amorDias[r.fecha] = true;
+    if (r.tipo === 'regla' && r.fecha) reglaDias[r.fecha] = true;
+  });
+
+  return {
+    inicioRegla: resumen.ultima || raw.inicioRegla || (typeof hoyISO === 'function' ? hoyISO() : new Date().toISOString().slice(0, 10)),
+    iniciosRegla: resumen.inicios,
+    resumenCiclo: resumen,
+    duracionCiclo: resumen.listo ? resumen.mediaDias : Math.max(20, Math.min(45, Number(raw.duracionCiclo) || 28)),
+    diasRegla: Math.max(1, Math.min(10, Number(raw.diasRegla) || 5)),
+    amorDias,
+    reglaDias,
+    notasDias: raw.notasDias && typeof raw.notasDias === 'object' ? raw.notasDias : {}
+  };
+}
+
+function guardarEstadoIntimo(estado) {
+  const db = cargarDB();
+  db.intimoData = {
+    inicioRegla: estado.inicioRegla,
+    duracionCiclo: estado.duracionCiclo,
+    diasRegla: estado.diasRegla,
+    notasDias: estado.notasDias || {}
+  };
+  guardarDB(db);
+}
+
+// NO reescribe el pasado: usa el inicio de regla ANTERIOR O IGUAL a cada fecha
 function calcularFaseDiaIntimo(estado, iso) {
-  const diff = diffDiasLocal(estado.inicioRegla, iso);
+  const esReglaReal = Boolean(estado.reglaDias && estado.reglaDias[iso]);
+  const inicios = estado.iniciosRegla || [];
+
+  // Busca el inicio de regla más reciente que NO sea posterior a este día
+  let inicioRef = null;
+  for (let i = inicios.length - 1; i >= 0; i--) {
+    if (inicios[i] <= iso) {
+      inicioRef = inicios[i];
+      break;
+    }
+  }
+
+  // Si es una fecha anterior a la primera regla registrada y no tiene regla real:
+  if (!inicioRef) {
+    return {
+      clave: esReglaReal ? 'regla' : 'folicular',
+      diaCiclo: '-',
+      curva: esReglaReal ? 0.22 : 0.5,
+      ...(esReglaReal ? INTIMO_FASES_ESTILO.regla : {
+        nombre: 'Sin dato',
+        bg: '#f1f5f9',
+        fg: '#475569',
+        border: '#cbd5e1',
+        dot: '#94a3b8'
+      })
+    };
+  }
+
+  const diff = diffDiasLocal(inicioRef, iso);
   const ciclo = estado.duracionCiclo || 28;
-  const diaCiclo = (((diff % ciclo) + ciclo) % ciclo) + 1;
+  const diaCiclo = (diff % ciclo) + 1;
   const finRegla = estado.diasRegla || 5;
   const picoOvulacion = Math.max(finRegla + 2, ciclo - 14);
 
   let clave = 'folicular';
-  if (diaCiclo <= finRegla) {
+  if (esReglaReal || diaCiclo <= finRegla) {
     clave = 'regla';
   } else if (diaCiclo >= picoOvulacion - 1 && diaCiclo <= picoOvulacion + 1) {
     clave = 'ovulacion';
@@ -97,7 +209,6 @@ function calcularFaseDiaIntimo(estado, iso) {
     clave = 'lutea';
   }
 
-  // Curva suave en forma de onda (sube en folicular, pico en ovulación, baja en lútea)
   const ratio = (diaCiclo - 1) / ciclo;
   const onda = 0.52 + 0.36 * Math.sin(ratio * Math.PI * 2 - Math.PI / 2);
 
@@ -119,7 +230,7 @@ function renderIntimoModulo() {
 
   const resEl = document.getElementById('intimo-resumen-ciclo');
   if (resEl) {
-    resEl.textContent = `Inicio regla: ${estado.inicioRegla} · Ciclo ${estado.duracionCiclo}d · Regla ${estado.diasRegla}d`;
+    resEl.textContent = estado.resumenCiclo.texto;
   }
 
   const titEl = document.getElementById('intimo-mes-titulo');
@@ -294,23 +405,52 @@ function actualizarPanelDiaIntimo(estado) {
   }
 }
 
+// Ahora poner/quitar carita 😊 también guarda/borra en privado.js
 function toggleAmorDiaIntimo() {
-  const estado = obtenerEstadoIntimo();
-  if (estado.amorDias[intimoDiaSel]) {
-    delete estado.amorDias[intimoDiaSel];
+  const db = cargarDB();
+  db.intimidadData = db.intimidadData || { registros: [] };
+  const regs = db.intimidadData.registros;
+  const idx = regs.findIndex(r => r.tipo === 'encuentro' && r.fecha === intimoDiaSel);
+
+  if (idx >= 0) {
+    regs.splice(idx, 1);
   } else {
-    estado.amorDias[intimoDiaSel] = true;
+    regs.unshift({
+      id: 'priv-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      fecha: intimoDiaSel,
+      hora: typeof horaActualHHMM === 'function' ? horaActualHHMM() : '',
+      tipo: 'encuentro',
+      comoFue: 'Bien',
+      motivo: '',
+      nota: ''
+    });
   }
-  guardarEstadoIntimo(estado);
+  guardarDB(db);
   renderIntimoModulo();
+  if (typeof renderModuloPrivado === 'function') renderModuloPrivado();
 }
 
+// Ahora marcar regla solo añade ese día en privado.js (sin mover reglas anteriores)
 function marcarInicioReglaEnDiaSel() {
-  if (!confirm(`¿Marcar el ${intimoDiaSel} como inicio de la última regla para recalcular las fases?`)) return;
-  const estado = obtenerEstadoIntimo();
-  estado.inicioRegla = intimoDiaSel;
-  guardarEstadoIntimo(estado);
+  const db = cargarDB();
+  db.intimidadData = db.intimidadData || { registros: [] };
+  const yaEsta = db.intimidadData.registros.some(r => r.tipo === 'regla' && r.fecha === intimoDiaSel);
+  if (yaEsta) {
+    alert(`El ${intimoDiaSel} ya estaba marcado como día de regla.`);
+    return;
+  }
+  db.intimidadData.registros.unshift({
+    id: 'priv-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+    fecha: intimoDiaSel,
+    hora: typeof horaActualHHMM === 'function' ? horaActualHHMM() : '',
+    tipo: 'regla',
+    comoFue: '',
+    motivo: '',
+    nota: 'Inicio de regla'
+  });
+  guardarDB(db);
   renderIntimoModulo();
+  if (typeof renderModuloPrivado === 'function') renderModuloPrivado();
 }
 
 function guardarNotaDiaIntimo(texto) {
@@ -347,3 +487,4 @@ function guardarConfigCicloIntimo() {
   document.getElementById('intimo-config-box').style.display = 'none';
   renderIntimoModulo();
 }
+
